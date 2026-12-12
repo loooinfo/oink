@@ -1,0 +1,57 @@
+name: Legacy hotkey warning baseline audit
+on:
+  push:
+    branches: [audit/legacy-hotkey-warning]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: current-0.3.8
+            ref: 98ee88a5993e06045739724d75ee689adffdbe00
+          - label: upstream-0.3.7
+            ref: 3e663a654b328193cef072972d4f26e32846cd09
+    name: ${{ matrix.label }}
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_BUILD_JOBS: '2'
+      RUST_TEST_THREADS: '1'
+      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+      MACOSX_DEPLOYMENT_TARGET: '14.2'
+      AUDIT_LABEL: ${{ matrix.label }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        with:
+          key: personal-macos-arm64
+          cache-on-failure: true
+      - name: Build the existing regression
+        run: cargo test --locked -p oink-agent --lib snapshot_tests::unrelated_input_patch_survives_stored_duplicate_hotkeys --no-run
+      - name: Repeat the unmodified regression and report failures
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          failed = []
+          for attempt in range(1, 31):
+              result = subprocess.run(['cargo', 'test', '--locked', '-p', 'oink-agent', '--lib',
+                  'snapshot_tests::unrelated_input_patch_survives_stored_duplicate_hotkeys', '--', '--exact'],
+                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+              if result.returncode:
+                  failed.append(attempt)
+                  print(f'FAILURE {attempt}\n{result.stdout[-4000:]}', flush=True)
+              print(f'{os.environ["AUDIT_LABEL"]}: {attempt}/30, failures={len(failed)}', flush=True)
+          print('AUDIT_RESULT=' + json.dumps({'label': os.environ['AUDIT_LABEL'], 'attempts': 30, 'failures': failed}))
+          PY
