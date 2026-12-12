@@ -1458,12 +1458,14 @@ mod tests {
         rules[0].devices = vec![oink_foundation::DeviceId([3; 32]).to_hex()];
         let mut custom = rules[1].clone();
         custom.id = "custom-a".into();
+        custom.keys = vec!["Ctrl".into(), "Shift".into(), "F6".into()];
         custom.action = oink_routing::shortcut::ShortcutAction::Custom {
             windows: vec!["Alt".into(), "Tab".into()],
             macos: Vec::new(),
         };
         rules.push(custom.clone());
         custom.id = "custom-b".into();
+        custom.keys = vec!["Ctrl".into(), "Shift".into(), "F7".into()];
         rules.push(custom);
         config
             .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
