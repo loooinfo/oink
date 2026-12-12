@@ -3,7 +3,7 @@
   "name": "Oink",
   "bundle_id": "com.hachiwii.oink",
   "publisher": "Oink contributors",
-  "repository_org": "oinkvm",
+  "repository_org": "loooinfo",
   "macos_minimum": "14.2",
   "windows_minimum": "10.0",
   "minimumWindowsBuild": 17763,
@@ -46,6 +46,6 @@
     "crash_collector": "oink-crash-collector"
   },
   "metadata_file": "oink-build.json",
-  "version": "0.3.7",
-  "inhouse_version": "0.3.5"
+  "version": "0.3.8",
+  "inhouse_version": "0.3.8"
 }

@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Oink — Oink Is Not only a KVM
+# Oink — 个人自用复刻
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md)
 
@@ -13,9 +13,24 @@ Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac �
 
 快捷键设置支持[按作用范围执行快捷动作](docs/scoped-shortcuts.md)：显示桌面、锁定屏幕，以及分别配置 Windows/macOS 的自定义组合键。可选择指针所在设备、全部可用设备或指定设备；预设默认关闭。
 
+## 关于本复刻
+
+本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的**个人自用修改版**，由 [loooinfo](https://github.com/loooinfo) 维护。不是上游官方发行版，保留 Oink 原项目署名和许可证。
+
+上游比较基准：[`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**；本复刻测试版 **0.3.8**。差异核对日期：2026-12-12。
+
+- **[新增]** [按作用范围执行快捷动作](docs/scoped-shortcuts.md)：显示桌面、锁屏和按 Windows/macOS 分别配置的自定义组合键；支持指针所在设备、全部可用设备、指定设备及包含本机开关，预设默认关闭。
+- **[修订]** 修复快捷动作录制、草稿保留、许可回收和按键状态副作用，详见 [审计报告](docs/scoped-shortcuts-audit.md)。
+- **[修订]** 自用源码与发行包关闭上游自动更新，下载入口指向本复刻；采用手动升级。
+- **[新增]** Windows x64 测试发行流程、双语 [CHANGELOG](CHANGELOG.md)、匹配源码、SHA-256 校验和 `BUILD_INFO.json`。
+
+版本取上游最新正式版与上一自用版的较高者，再加 **0.0.1**。本次提供 Windows x64 未签名 MSI；macOS 功能保留，但本次不提供 macOS 安装包。所有参与新快捷动作的机器都需要支持该功能的版本；旧版仍可共享输入，但会跳过新动作。
+
 ## 安装
 
-从 [GitHub Releases](https://github.com/oinkvm/oink/releases) 下载安装包和对应的源码。
+从 [GitHub Releases](https://github.com/loooinfo/oink/releases) 下载安装包和对应的源码。
+
+下载 `Oink-0.3.8-windows-x64.msi`，退出现有 Oink 后运行安装程序；所有参与动作的 Windows 设备均安装此版。在设置 → 快捷键中启用需要的预设，再按[实机步骤](docs/scoped-shortcuts.md#实机验证)测试。升级以后请从本复刻重新下载安装包。发行附件中的源码 ZIP 与安装包来自同一提交，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对来源。
 
 支持的操作系统和版本：
 
@@ -26,7 +41,7 @@ Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac �
 
 ### 赞助
 
-如果这个项目帮助到了你，可以考虑赞助我一些 AI 订阅费用。这些 Token 会让 Oink 发展得更好。
+以下为上游作者的赞助入口。如果这个项目帮助到了你，可以考虑支持上游作者的 AI 订阅费用。这些 Token 会让 Oink 发展得更好。
 
 <a href="https://ko-fi.com/hachiwii"><img alt="Ko-fi" src="https://ko-fi.com/img/githubbutton_sm.svg" height="36"></a>
 

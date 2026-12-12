@@ -1,21 +1,36 @@
-Oink 0.3.7 fixes several stability and usability issues. If Oink on Windows can't start or uninstall after updating to 0.3.6, download and run the 0.3.7 installer manually to repair it
+0.3.8 自用测试版 / Personal fork test release
 
-New
+### English
 
-When Oink on Windows or Mac runs into a startup problem, it now explains the cause and what to do;
+- **[Added]** Shortcut actions by scope: Show Desktop, Lock Screen, and custom Windows/macOS chords. Target the pointer's device, all available devices, or selected devices, with optional local inclusion. Presets default to off.
+- **[Added]** Execute once after releasing the trigger, without changing pointer focus. Optional capability negotiation skips older devices; Boot/input-instance checks and duplicate filtering reject stale requests.
+- **[Revised]** Protect recording from enabled actions, preserve unsaved edits across unrelated settings snapshots, retain existing Tab/Escape recorder behavior, and reclaim discarded native permits.
+- **[Revised]** Avoid releasing/restoring another owner's held keys. Busy target keyboards skip custom chords; Windows Show Desktop explicitly minimizes windows instead of toggling Win+D.
+- **[Revised]** Disable upstream automatic updates in personal source and release builds; download future installers manually from this fork.
+- **[Added]** Windows x64 test release with native checks, matching source, SHA-256 checksums, and build provenance. The MSI is unsigned; macOS installers are not included. Real multi-device desktop/lock behavior still needs user testing.
+- Upstream base: `3e663a654b328193cef072972d4f26e32846cd09` (stable 0.3.7). Version increased by `0.0.1` to 0.3.8.
 
-Fixes
+### 简体中文
 
-Fixed "The system cannot find the file specified (os error 2)" and being unable to connect to the backend when opening Oink over Remote Desktop on Windows (#58);
-Fixed Oink on Windows reporting "input service identity verification failed" after an unfinished in-app update, and then being unable to update or uninstall (#41);
-Fixed a leftover update process on Windows staying alive after an in-app update failed midway, which made later installs and uninstalls fail;
-Fixed trackpad gestures forwarded from other devices (switching desktops, Mission Control, etc.) not working on macOS 27;
-Fixed the Oink main window on Mac not supporting system window tiling;
+- **[新增]** 支持按作用范围执行快捷动作：显示桌面、锁定屏幕和分别配置 Windows/macOS 的自定义组合键。范围包括指针所在设备、全部可用设备及指定设备，可选择包含本机；预设默认关闭。
+- **[新增]** 触发键全部松开后执行一次，保持指针焦点；独立能力协商跳过旧版本设备，Boot/输入实例校验和重复过滤阻止过期请求。
+- **[修订]** 录制时阻止已启用动作误触发，无关设置刷新保留未保存草稿，保留原录制器 Tab/Escape 取消行为，并回收已丢弃原生请求的许可。
+- **[修订]** 不再释放/恢复其他输入来源按住的键；目标键盘忙时跳过自定义组合键。Windows 显示桌面改为明确最小化窗口，避免 Win+D 切换恢复窗口。
+- **[修订]** 自用源码及发布包关闭上游自动更新，未来从本复刻手动下载安装包升级。
+- **[新增]** Windows x64 测试发行流程，包含原生检查、匹配源码、SHA-256 校验和构建来源信息。MSI 未签名，本次不含 macOS 安装包；多机桌面/锁屏实际效果仍需用户测试。
+- 上游基准：`3e663a654b328193cef072972d4f26e32846cd09`（正式版 0.3.7），版本递增 `0.0.1` 为 0.3.8。
 
-Compatibility: 0.3.7 can connect to 0.3.0 and later.
+## 下载与测试 / Download and test
 
-## Downloads
+- Windows x64: `Oink-0.3.8-windows-x64.msi`，Windows 10 1809 / Windows 11。退出当前 Oink 后安装，所有参与快捷动作的 Windows 机器都应安装此版。MSI 未签名，系统可能显示未知发布者。
+- 在设置 → 快捷键 → 按作用范围执行快捷动作中启用显示桌面或锁屏，预设默认关闭。三种范围、包含本机和自定义键均可配置。
+- 先测试显示桌面、范围及自定义键，再测试锁屏；动作在触发键松开后执行，各机器存在网络和调度时间差。目标键盘忙时自定义键会跳过，详情见日志。
+- 下载匹配源码 `Oink-0.3.8-personal-source.zip`，通过 `SHA256SUMS` 和 `BUILD_INFO.json` 核对安装包与源码。
+- 本复刻关闭上游自动更新，未来手动从 https://github.com/loooinfo/oink/releases 升级。
+- Windows x64 installer only. Enable presets in Settings → Shortcuts after installation. The MSI is unsigned. The source ZIP matches the build commit. Upgrades are manual from this fork.
 
-- **Mac (Apple silicon):** the `.dmg` file — macOS 14.2 or later.
-- **Mac (Intel):** the `.dmg` file marked `x64` — macOS 14.2 or later.
-- **Windows:** the `.msi` file — x64, Windows 10 version 1809 (build 17763) or later, or Windows 11. Windows 10 versions before 22H2 are untested.
+功能说明与实机步骤 / Feature and manual checks: https://github.com/loooinfo/oink/blob/v0.3.8/docs/scoped-shortcuts.md
+审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.8/docs/scoped-shortcuts-audit.md
+
+保留 Oink 原项目署名与 GPL-3.0-only 及附加条款。此为修改后的个人测试版本，不是上游官方发行版。
+Original Oink attribution, GPL-3.0-only and additional terms are retained. This is a modified personal test build, not an official upstream release.

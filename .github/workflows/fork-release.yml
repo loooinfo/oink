@@ -1,0 +1,134 @@
+name: Personal fork test release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: personal-release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_BUILD_JOBS: '4'
+  RUST_TEST_THREADS: '4'
+  PYTHONUTF8: '1'
+  CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+  MACOSX_DEPLOYMENT_TARGET: '14.2'
+jobs:
+  windows:
+    if: github.repository == 'loooinfo/oink'
+    runs-on: windows-2022
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+          components: rustfmt
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          key: personal-windows-x64
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.6'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24.14.1'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-about*
+            ${{ runner.temp }}/package-tools
+          key: personal-tools-windows-rust1.99-about0.9.2-wix5.0.2
+      - name: Pin tools and validate release identity
+        shell: bash
+        run: |
+          npm install --global npm@11.11.0
+          python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['GITHUB_REF_NAME']=='v'+v"
+          if ! cargo about --version 2>/dev/null | grep -q '0.9.2$'; then cargo install cargo-about --version 0.9.2 --locked --features cli; fi
+      - name: Frontend and release checks
+        shell: bash
+        run: |
+          npm ci
+          npm run -w apps/oink typecheck
+          npm run -w apps/oink test
+          npm run -w apps/oink build
+          npm run licenses:check -- --release-sources
+          cargo fmt --all --check
+          python -m unittest discover -s build-support -p test_fork_release.py -v
+      - name: Native shortcut, routing and protocol regressions
+        shell: bash
+        run: |
+          cargo test --locked -p oink-routing -p oink-protocol
+          cargo test --locked -p oink-input shortcut::tests
+          cargo test --locked -p oink-agent --lib scoped_shortcut
+          cargo test --locked -p oink-agent --test remote_api scoped_shortcut
+          cargo test --locked -p oink-update
+      - name: Build and verify unsigned Windows MSI
+        shell: bash
+        run: |
+          cargo clean --profile dev
+          python build-support/package.py --public-version --platform windows --sequence 1 --output-root "$RUNNER_TEMP/packages" --tool-cache "$RUNNER_TEMP/package-tools"
+      - name: Assemble matching source, installer and checksums
+        shell: bash
+        run: python build-support/fork_release.py --packages "$RUNNER_TEMP/packages" --output "$RUNNER_TEMP/personal-release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: personal-release
+          path: ${{ runner.temp }}/personal-release/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: private-symbols
+          path: ${{ runner.temp }}/packages/**/symbols.noindex/**
+          include-hidden-files: true
+          if-no-files-found: error
+  macos-check:
+    if: github.repository == 'loooinfo/oink'
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
+        with:
+          toolchain: '1.99.0'
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          key: personal-macos-arm64
+      - name: Native macOS shortcut regressions (no installer or signing)
+        run: |
+          test "$(uname -m)" = arm64
+          cargo test --locked -p oink-routing -p oink-protocol
+          cargo test --locked -p oink-input shortcut::tests
+          cargo test --locked -p oink-agent --lib scoped_shortcut
+  publish:
+    needs: [windows, macos-check]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: personal-release
+          path: release
+      - name: Verify assets and publish personal test release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          GH_REPO: loooinfo/oink
+        run: |
+          cd release
+          sha256sum --check SHA256SUMS
+          gh release create "$RELEASE_TAG" ./* --verify-tag --prerelease --title "${RELEASE_TAG#v} 自用测试版 / Personal fork test release" --notes-file RELEASE_NOTES.md

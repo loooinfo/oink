@@ -5,15 +5,30 @@
   </picture>
 </p>
 
-# Oink — Oink Is Not only a KVM
+# Oink — Personal fork
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 Oink, short for "Oink Is Not only a KVM", is modern software that builds a peer-to-peer sharing network across multiple Windows and Mac computers. Use the keyboard, mouse and trackpad of any device to control any nearby device, with the same native feel everywhere; play the audio of several devices through the speakers or headphones connected to one of them; share the clipboard and drag and drop between devices; discover devices on the local network automatically; all traffic is encrypted by default.
 
+## About this fork
+
+This is a **modified personal fork** of [oinkvm/oink](https://github.com/oinkvm/oink), maintained by [loooinfo](https://github.com/loooinfo). It is not an official upstream release. Original Oink attribution and licenses are retained.
+
+Comparison base: [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09), upstream stable **0.3.7**. Personal test release: **0.3.8**. Differences reviewed on 2026-12-12.
+
+- **[Added]** [Shortcut actions by scope](docs/scoped-shortcuts.md): Show Desktop, Lock Screen, and separate Windows/macOS custom chords, targeting the pointer's device, all available devices, or selected devices. Local inclusion is configurable; presets default to off.
+- **[Revised]** Fix recording admission, draft preservation, permit reclamation, and keyboard-state side effects; see the [audit report](docs/scoped-shortcuts-audit.md).
+- **[Revised]** Disable upstream automatic updates in personal source builds and release packages. Download links point to this fork; upgrades are manual.
+- **[Added]** Windows x64 test releases with a bilingual [CHANGELOG](CHANGELOG.md), matching source, SHA-256 checksums, and `BUILD_INFO.json`.
+
+Versions take the higher of the latest upstream stable version and the previous personal release, then add **0.0.1**. This release provides an unsigned Windows x64 MSI. macOS functionality is retained, but no macOS installer is provided in this release. Devices need a supporting version to participate in shortcut actions; older versions can still share input and skip these actions.
+
 ## Install
 
-Get installers and matching source from [GitHub Releases](https://github.com/oinkvm/oink/releases).
+Get installers and matching source from [GitHub Releases](https://github.com/loooinfo/oink/releases).
+
+Download `Oink-0.3.8-windows-x64.msi`, quit Oink, and run the installer on each participating Windows device. Enable the desired presets under Settings → Shortcuts and follow the [manual test steps](docs/scoped-shortcuts.md#实机验证). Download future updates from this fork. The source ZIP matches the installer commit; use `SHA256SUMS` and `BUILD_INFO.json` to check provenance.
 
 Supported operating systems and versions:
 
@@ -24,7 +39,7 @@ If SmartScreen says "Windows protected your PC", use **More info → Run anyway*
 
 ### Sponsor
 
-If this project helps you, consider sponsoring some of my AI subscription costs. Those tokens help make Oink better.
+The following sponsorship link belongs to the upstream author. If this project helps you, consider supporting their AI subscription costs. Those tokens help make Oink better.
 
 <a href="https://ko-fi.com/hachiwii"><img alt="Ko-fi" src="https://ko-fi.com/img/githubbutton_sm.svg" height="36"></a>
 
