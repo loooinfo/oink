@@ -243,7 +243,9 @@ pub(crate) fn patch_json(raw: &mut Value, before: &Value, after: &Value) {
                 }
                 updated.extend(
                     raw.iter()
-                        .filter(|v| !before.iter().any(|old| hotkey_identity(old, v)))
+                        // Explicit edits may already have inserted a newly known
+                        // row into raw. Retain only rows unknown to both snapshots.
+                        .filter(|v| !before.iter().chain(after).any(|known| hotkey_identity(known, v)))
                         .cloned(),
                 );
                 *raw = updated;
@@ -332,6 +334,27 @@ fn hotkey_identity(a: &Value, b: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scoped_shortcut_new_rules_are_not_retained_twice_when_persistence_replays_the_patch() {
+        let before = serde_json::json!([
+            {"id":"desktop","action":{"kind":"show_desktop"},"keys":["Ctrl","D"]}
+        ]);
+        let mut raw = before.clone();
+        raw.as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"action":"future_action","future":true}));
+        let after = serde_json::json!([
+            before[0],
+            {"id":"custom","action":{"kind":"custom","windows":["Alt","Tab"]},"keys":["Ctrl","F6"]}
+        ]);
+        explicit_json(&mut raw, &after, &after);
+        patch_json(&mut raw, &before, &after);
+        assert_eq!(raw.as_array().unwrap().len(), 3);
+        assert_eq!(raw[0], after[0]);
+        assert_eq!(raw[1], after[1]);
+        assert_eq!(raw[2], serde_json::json!({"action":"future_action","future":true}));
+    }
+
     #[test]
     fn scoped_shortcut_explicit_targets_are_one_value_when_persistence_replays_the_patch() {
         let before = serde_json::json!({"scoped_shortcuts":[{
