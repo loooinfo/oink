@@ -40,6 +40,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           key: personal-windows-x64
+          cache-on-failure: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14.6'
@@ -117,6 +118,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           key: personal-macos-arm64
+          cache-on-failure: true
       - name: Native macOS shortcut regressions (no installer or signing)
         run: |
           test "$(uname -m)" = arm64
