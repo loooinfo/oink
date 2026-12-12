@@ -36,7 +36,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
           toolchain: '1.99.0'
-          components: rustfmt
+          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           key: personal-windows-x64
@@ -75,6 +75,7 @@ jobs:
       - name: Native shortcut, routing and protocol regressions
         shell: bash
         run: |
+          cargo clippy --locked -p oink-input -p oink-agent --tests -- -D warnings
           cargo test --locked -p oink-routing -p oink-protocol
           cargo test --locked -p oink-input shortcut::tests
           cargo test --locked -p oink-agent --lib scoped_shortcut
