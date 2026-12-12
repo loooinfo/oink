@@ -20,6 +20,12 @@ export interface SectionMeta {
     only?: Platform;
     items: ItemMeta[];
 }
+const scopedShortcutItem: ItemMeta = {
+    id:'scopedShortcuts',
+    get label() {return tr('按作用范围执行快捷动作');},
+    get desc() {return tr('显示桌面、锁定屏幕，或在多台设备上执行自定义快捷键');},
+    get keywords() {return tr('快捷键 热键 显示桌面 锁定屏幕 全部设备 指定设备 自定义');},
+};
 export const text = (t: Text | undefined, p: Platform) => (typeof t === 'function' ? t(p) : t ?? '');
 const PaletteIcon = () => (<Icon>
     <path d="M10 2.8a7.2 7.2 0 0 0 0 14.4c1 0 1.5-.6 1.5-1.4 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5h1.6a3.9 3.9 0 0 0 3.9-3.9C17.7 5.6 14.3 2.8 10 2.8z"/>
@@ -232,7 +238,7 @@ export const SECTIONS: SectionMeta[] = [
             return tr('快捷键');
         },
         icon: <Icon name="command"/>,
-        items: SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } })),
+        items: [...SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } })),scopedShortcutItem],
     },
     {
         id: 'tools', get title() { return tr('工具'); }, icon: <Icon name="settings"/>,
@@ -317,7 +323,7 @@ export const SECTIONS: SectionMeta[] = [
     },
 ];
 export const sectionsFor = (p: Platform, shortcuts = SHORTCUTS): SectionMeta[] => SECTIONS.filter((s) => !s.only || s.only === p)
-    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`})) : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
+    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? [...shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`})),scopedShortcutItem] : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 export function searchSections(p: Platform, query: string, shortcuts = SHORTCUTS): Map<SectionId, Set<string> | 'all'> {
     const q = norm(query);

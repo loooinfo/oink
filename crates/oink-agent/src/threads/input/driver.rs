@@ -1079,6 +1079,11 @@ impl Driver {
                 let now = self.micros();
                 self.adapter.router_mut().record_mouse_shortcut(token, active, now);
             }
+            InputCommand::RecordScopedShortcut { token, active, reply } => {
+                let now = self.micros();
+                self.adapter.router_mut().record_scoped_shortcut(token, active, now);
+                let _ = reply.try_send(());
+            }
             InputCommand::Hotkeys(hotkeys) => {
                 self.resume_hotkey = hotkeys
                     .iter()
@@ -1098,6 +1103,7 @@ impl Driver {
                     });
                 self.adapter.router_mut().set_hotkeys(hotkeys);
             }
+            InputCommand::ScopedShortcuts(bindings) => self.adapter.router_mut().set_scoped_shortcuts(bindings),
             InputCommand::EventFrequency(frequency) => {
                 if self.budget.frequency() != frequency {
                     self.flush_motion_for(crate::diagnostics::handoff::FlushReason::FrequencyChanged, None);
@@ -2044,6 +2050,9 @@ impl Driver {
                 Output::LockWindows(permit) => self
                     .inject
                     .push_in_epoch(self.input_safety, InjectItem::LockWindows(permit)),
+                Output::ExecuteShortcut { action, permit } => self
+                    .inject
+                    .push_in_epoch(self.input_safety, InjectItem::Shortcut { action, permit }),
                 Output::Send { to, msg, delivery: _ } => self.send_from(to, msg, from),
                 Output::Inject(event @ InjectEvent::Volume { .. }) => {
                     if let Some(work) = self.inject.ordinary_input(self.input_safety) {

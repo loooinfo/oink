@@ -288,6 +288,9 @@ impl Node {
     /// 把快捷键交给路由（启动时、设置变化时），立即生效。
     pub(crate) fn apply_hotkeys(&self, list: &[Hotkey]) {
         if let Ok(input) = self.input_thread() {
+            input.send(crate::threads::input::InputCommand::ScopedShortcuts(
+                self.settings().scoped_shortcuts,
+            ));
             let mut applied = crate::node::lock(&self.inner.applied_hotkeys);
             if applied.as_deref() == Some(list) {
                 return;
@@ -358,6 +361,9 @@ impl Node {
 
     /// 路由识别到了本机键盘上的快捷键。
     pub(crate) fn on_hotkey(&self, action: &str) {
+        if action.starts_with(oink_routing::shortcut::ACTION_PREFIX) {
+            return; // The input owner pinned and queued every destination at key-down.
+        }
         if let Some(profile_id) = action.strip_prefix("switch_layout:") {
             let result = self.profile_snapshot().map(|state| {
                 // The menu ignores selection of the active layout.

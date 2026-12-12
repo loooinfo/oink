@@ -240,3 +240,11 @@ mark.setp__hit { background: var(--ok-accent-tint); color: inherit; border-radiu
 .setp__unlock-on { color: var(--ok-success); width: 18px; height: 18px; }
 .setp__unlock-failed { color: var(--ok-warning); width: 18px; height: 18px; }
 .setp__disabled-btn { display: inline-flex; }
+.scoped-shortcuts { display: grid; gap: 12px; width: 100%; }
+.scoped-shortcuts__rule { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--ok-border); border-radius: 10px; min-width: 0; }
+.scoped-shortcuts__rule legend { padding: 0 6px; }
+.scoped-shortcuts__line, .scoped-shortcuts__rule > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.scoped-shortcuts__rule select { font: inherit; color: inherit; background: var(--ok-bg); border: 1px solid var(--ok-border); border-radius: 6px; padding: 6px; }
+.scoped-shortcuts__targets { display: grid; gap: 6px; }
+.scoped-shortcuts__targets label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.scoped-shortcuts__buttons { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }

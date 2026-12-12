@@ -498,6 +498,67 @@ fn unrelated_input_preferences_preserve_saved_hotkeys_without_projected_defaults
 }
 
 #[test]
+fn scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically() {
+    use oink_routing::shortcut;
+    use serde_json::json;
+    let _scenario = test_watchdog::Scenario::new(
+        module_path!(),
+        "scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically",
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let node = rt.block_on(start(dir.path()));
+    let server = rt.block_on(Server::start(node.clone())).unwrap();
+    let remote = RemoteApi::new(dir.path());
+    assert_eq!(remote.input_settings().unwrap().scoped_shortcuts, shortcut::defaults());
+    // Success acknowledges actual input-owner suppression, not only queue admission.
+    remote.record_scoped_shortcut("audit-recorder".into(), true).unwrap();
+    remote.record_scoped_shortcut("audit-recorder".into(), false).unwrap();
+    assert!(remote.record_scoped_shortcut(String::new(), true).is_err());
+    let mut rules = shortcut::defaults();
+    rules[0].enabled = true;
+    remote
+        .set_input_settings(serde_json::from_value(json!({"scoped_shortcuts":rules})).unwrap())
+        .unwrap();
+    let path = dir.path().join("settings.json");
+    let before = std::fs::read(&path).unwrap();
+    assert_eq!(remote.input_settings().unwrap().scoped_shortcuts, rules);
+    let mut duplicate = rules.clone();
+    duplicate[1].keys = rules[0].keys.clone();
+    assert!(
+        remote
+            .set_input_settings(serde_json::from_value(json!({"scoped_shortcuts":duplicate})).unwrap())
+            .is_err()
+    );
+    assert!(
+        remote
+            .set_input_settings(
+                serde_json::from_value(
+                    json!({"hotkeys":[{"action":"toggle_sharing","keys":rules[0].keys,"enabled":true}]})
+                )
+                .unwrap()
+            )
+            .is_err()
+    );
+    assert!(
+        remote
+            .set_input_settings(serde_json::from_value(json!({"keyboard_release_keys":rules[0].keys})).unwrap())
+            .is_err()
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+    rt.block_on(server.close());
+    rt.block_on(node.shutdown());
+    assert_eq!(
+        oink_agent::config::AgentConfig::load_from(dir.path())
+            .unwrap()
+            .settings
+            .scoped_shortcuts,
+        rules
+    );
+    rt.shutdown_timeout(Duration::from_millis(200));
+}
+
+#[test]
 fn tolerant_settings_startup_preserves_files_and_reports_local_issues() {
     test_watchdog::run(
         module_path!(),

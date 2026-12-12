@@ -113,6 +113,7 @@ impl Router {
         self.windows_lock.capable.remove(&peer);
         state.touchpad_contacts = None;
         state.focus_ready = false;
+        self.set_peer_scoped_shortcuts(peer, false);
         if self.contacts_target == Some(peer) {
             self.cancel_source_contacts();
         }

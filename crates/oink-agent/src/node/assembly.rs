@@ -240,6 +240,7 @@ impl Node {
             &self.effective_hotkeys(),
         )));
         input.send(InputCommand::LocalFeel(self.inner.input_backend.feel_profile()));
+        input.send(InputCommand::ScopedShortcuts(settings.scoped_shortcuts.clone()));
         input.send(InputCommand::EventFrequency(settings.event_frequency));
         let injection = self.inner.input_backend.injection_available();
         input.send(InputCommand::InjectionAvailable(injection));

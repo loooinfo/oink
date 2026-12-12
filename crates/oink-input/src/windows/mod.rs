@@ -110,6 +110,61 @@ fn run_actions(actions: &[WinAction]) -> Result<(), InputError> {
     Ok(())
 }
 
+/// Submit one tagged chord only after other keyboard owners have released it.
+fn execute_isolated_shortcut(keys: &[KeyCode]) -> Result<(), InputError> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW};
+    crate::shortcut::wait_for_idle(|| {
+        [0xa2, 0xa0, 0xa4, 0x5b, 0xa3, 0xa1, 0xa5, 0x5c].into_iter()
+            .chain(keys.iter().filter_map(|key| keymap::lookup_hid(*key).map(|entry| {
+                if entry.vk != 0 { entry.vk as u32 } else {
+                    // SAFETY: translates a scalar scan code with the current layout.
+                    unsafe { MapVirtualKeyW(entry.scancode as u32, MAPVK_VSC_TO_VK_EX) }
+                }
+            })).map(|vk| vk as i32))
+            // SAFETY: read-only query on the interactive native worker.
+            .all(|vk| unsafe { GetAsyncKeyState(vk) } >= 0)
+    })?;
+    let mut events = Vec::new();
+    for key in keys {
+        events.push(inject::key(*key, true).ok_or(InputError::Unsupported)?);
+    }
+    for key in keys.iter().rev() {
+        events.push(inject::key(*key, false).ok_or(InputError::Unsupported)?);
+    }
+    let result = send(&events);
+    if result.is_err() {
+        let cleanup: Vec<_> = keys.iter().rev().filter_map(|key| inject::key(*key, false)).collect();
+        let _ = send(&cleanup);
+    }
+    result
+}
+
+fn show_desktop() -> Result<(), InputError> {
+    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
+    };
+    use windows::Win32::UI::Shell::{IShellDispatch, Shell};
+    // SAFETY: this worker owns the temporary COM reference and balances its
+    // successful initialization after dropping the interface. An existing
+    // apartment stays owned by its original caller.
+    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    if initialized.is_err() && initialized != RPC_E_CHANGED_MODE {
+        return Err(InputError::Platform(format!(
+            "Show desktop COM initialization: {initialized:?}"
+        )));
+    }
+    let result = (|| -> windows::core::Result<()> {
+        let shell: IShellDispatch = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER) }?;
+        // Explicit minimize, never the Win+D toggle that may restore windows.
+        unsafe { shell.MinimizeAll() }
+    })();
+    if initialized.is_ok() {
+        unsafe { CoUninitialize() };
+    }
+    result.map_err(|e| InputError::Platform(format!("Show desktop: {e}")))
+}
+
 impl WinInput {
     fn take_hook(&self) -> Option<hook::HookHandle> {
         self.hook.lock().ok().and_then(|mut g| g.take())
@@ -476,6 +531,19 @@ impl InputBackend for WinInput {
         // SAFETY: no pointers/handles; production callers run in the logged-in
         // interactive user backend, not the session-0 service.
         unsafe { LockWorkStation() }.map_err(|e| InputError::Platform(format!("LockWorkStation: {e}")))
+    }
+
+    fn execute_shortcut(&self, action: &oink_foundation::shortcut::NativeShortcutAction) -> Result<(), InputError> {
+        use oink_foundation::shortcut::NativeShortcutAction;
+        if !self.input_safety().active() {
+            return Err(InputError::NotStarted);
+        }
+        let keys = match action {
+            NativeShortcutAction::LockScreen => return self.lock_workstation(),
+            NativeShortcutAction::ShowDesktop => return show_desktop(),
+            NativeShortcutAction::Keys(keys) => keys.clone(),
+        };
+        execute_isolated_shortcut(&keys)
     }
 
     fn inject(&self, event: &InjectEvent) -> Result<(), InputError> {

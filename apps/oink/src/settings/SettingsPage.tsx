@@ -24,6 +24,7 @@ import { AutoUnlockControl } from './AutoUnlock';
 import { UpdateChannel, UpdateCheck, UpdatePreferences, manualUpdates } from './UpdatePreferences';
 import { SHORTCUTS, deviceShortcuts, ShortcutRecorder, spokenKeys } from './Shortcuts';
 import type { ShortcutId } from './Shortcuts';
+import { ScopedShortcuts, DEFAULT_SCOPED_SHORTCUTS } from './ScopedShortcuts';
 import type { LogLevel, PermissionId, Prefs, PrefsApi } from './prefs';
 import { searchSections, sectionsFor, text } from './schema';
 import { LayoutProfileFailure } from '../api/layoutProfiles';
@@ -279,6 +280,17 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
     } => {
         const sw = (k: keyof Prefs) => ({ node: <Switch aria-label={label} checked={prefs[k] as boolean} onChange={toggle(k, label)}/> });
         switch (item.id) {
+            case 'scopedShortcuts':
+                return {panel:true,node:agentState.input?<ScopedShortcuts
+                    rules={agentState.input.scoped_shortcuts ?? DEFAULT_SCOPED_SHORTCUTS}
+                    hotkeys={agentState.input.hotkeys ?? []}
+                    releaseKeys={agentState.input.keyboard_release_keys ?? []}
+                    devices={agentState.cards?.cards ?? []} platform={platform}
+                    onSave={async rules=>{
+                        await backend.setInputSettings({scoped_shortcuts:rules});
+                        const current=agent.get().input;
+                        if(current) agent.adopt('input',{...current,scoped_shortcuts:rules});
+                    }}/>:<span className="setp__note">{tr('不可用')}</span>};
             case 'crashReports': {
                 const description = text(item.desc, platform);
                 const privacy = 'https://github.com/oinkvm/oink/blob/main/PRIVACY.md';

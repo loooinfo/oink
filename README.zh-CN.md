@@ -11,6 +11,8 @@
 
 Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac 设备间建立对等共享网络的现代软件。同时使用任何设备的键盘、鼠标、触摸板操控任意邻近设备，保持统一、原生的操作手感；将多台设备的音频通过连接至一台设备的扬声器或耳机播放；支持剪贴板共享和跨设备拖拽；支持局域网设备自动发现；默认加密传输。
 
+快捷键设置支持[按作用范围执行快捷动作](docs/scoped-shortcuts.md)：显示桌面、锁定屏幕，以及分别配置 Windows/macOS 的自定义组合键。可选择指针所在设备、全部可用设备或指定设备；预设默认关闭。
+
 ## 安装
 
 从 [GitHub Releases](https://github.com/oinkvm/oink/releases) 下载安装包和对应的源码。

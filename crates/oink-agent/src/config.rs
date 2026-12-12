@@ -51,6 +51,7 @@ pub struct Settings {
     /// Confirmation only; the operating system owns the actual login-item state.
     pub launch_at_login_configured: bool,
     pub hotkeys: Option<Vec<crate::api::Hotkey>>,
+    pub scoped_shortcuts: Vec<oink_routing::shortcut::ScopedShortcut>,
     pub clipboard: Option<oink_clipboard::policy::Settings>,
     pub file_provider_placeholder_pool: bool,
     pub received_files_cleanup: crate::api::ReceivedFilesCleanup,
@@ -101,6 +102,7 @@ impl Default for Settings {
             onboarding_done: false,
             launch_at_login_configured: false,
             hotkeys: Some(crate::agent_api::default_hotkeys()),
+            scoped_shortcuts: oink_routing::shortcut::defaults(),
             clipboard: Some(crate::clip::default_settings()),
             file_provider_placeholder_pool: true,
             received_files_cleanup: Default::default(),
@@ -1430,6 +1432,29 @@ mod tests {
             loaded = AgentConfig::load_from(dir.path()).unwrap();
             assert_eq!(loaded.settings.hotkeys.as_ref(), Some(&keys));
         }
+    }
+
+    #[test]
+    fn scoped_shortcut_defaults_and_explicit_rules_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = AgentConfig::load_from(dir.path()).unwrap();
+        assert_eq!(config.settings.scoped_shortcuts.len(), 2);
+        assert!(config.settings.scoped_shortcuts.iter().all(|rule| !rule.enabled));
+        let mut rules = config.settings.scoped_shortcuts.clone();
+        rules[0].enabled = true;
+        rules[0].scope = oink_routing::shortcut::ShortcutScope::Selected;
+        rules[0].devices = vec![oink_foundation::DeviceId([2; 32]).to_hex()];
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            stored(dir.path())["local"]["scoped_shortcuts"],
+            serde_json::to_value(&rules).unwrap()
+        );
+        let loaded = AgentConfig::load_from(dir.path()).unwrap();
+        assert_eq!(loaded.settings.scoped_shortcuts, rules);
     }
 
     #[test]

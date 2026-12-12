@@ -22,6 +22,7 @@ pub mod paths;
 pub mod process;
 pub mod realtime;
 pub mod session;
+pub mod shortcut;
 pub mod snapshot;
 pub mod storage;
 

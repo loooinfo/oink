@@ -1072,6 +1072,8 @@ pub struct InputSettings {
     pub scroll: ScrollSettings,
     pub pointer: PointerSettings,
     pub hotkeys: Vec<Hotkey>,
+    #[serde(default = "oink_routing::shortcut::defaults")]
+    pub scoped_shortcuts: Vec<oink_routing::shortcut::ScopedShortcut>,
     /// 触摸板手势转发给正在操作的那台（`RoutingSettings::forward_gestures`）：目标是 Mac 时重放，
     /// 是 Windows 时优先原生触点（由组设置控制），否则映射为快捷键。关闭时控制其他设备期间的手势被忽略。
     pub gestures_enabled: bool,
@@ -2053,6 +2055,7 @@ pub trait AgentApi: Send + Sync {
     ) -> ApiResult<()>;
     /// Local, ephemeral recorder lease; never persisted or synchronized.
     fn record_mouse_shortcut(&self, token: String, active: bool) -> ApiResult<()>;
+    fn record_scoped_shortcut(&self, token: String, active: bool) -> ApiResult<()>;
     fn input_settings(&self) -> ApiResult<InputSettings>;
     fn set_input_settings(&self, settings: PreferencePatch<InputSettings>) -> ApiResult<()>;
 
@@ -2425,6 +2428,10 @@ pub enum Request {
         token: String,
         active: bool,
     },
+    RecordScopedShortcut {
+        token: String,
+        active: bool,
+    },
     InputSettings,
     SetInputSettings {
         settings: PreferencePatch<InputSettings>,
@@ -2739,6 +2746,7 @@ pub fn dispatch<A: AgentApi + ?Sized>(api: &A, req: Request) -> ApiResult<Reply>
             policy_version,
         } => unit(api.set_report_consent(expected_generation, choice, policy_version)),
         R::RecordMouseShortcut { token, active } => unit(api.record_mouse_shortcut(token, active)),
+        R::RecordScopedShortcut { token, active } => unit(api.record_scoped_shortcut(token, active)),
         R::InputSettings => api.input_settings().map(Reply::InputSettings),
         R::SetInputSettings { settings } => unit(api.set_input_settings(settings)),
         R::CacheUsage { device } => api.cache_usage(device).map(Reply::CacheUsage),
@@ -3210,6 +3218,7 @@ fn test_input_settings() -> InputSettings {
             drag_across_devices: false,
         },
         hotkeys: Vec::new(),
+        scoped_shortcuts: oink_routing::shortcut::defaults(),
         gestures_enabled: true,
         return_pointer_on_display_sleep: true,
         wake_displays_on_input: true,

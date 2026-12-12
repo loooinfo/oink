@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within, act } from '@testing-library/react';
+import { OinkProvider } from 'oink-ui';
+import { ScopedShortcuts, DEFAULT_SCOPED_SHORTCUTS, shortcutRulesError } from './ScopedShortcuts';
+import type { ScopedShortcut } from '../api/types';
+import { setLanguage } from '../i18n';
+
+const backend = vi.hoisted(() => ({ call: vi.fn().mockResolvedValue(null), onAgentEvent: vi.fn() }));
+vi.mock('../api/client', () => backend);
+beforeAll(() => {
+    Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+});
+beforeEach(() => { setLanguage('zh-Hans'); vi.clearAllMocks(); });
+afterEach(cleanup);
+
+const target = '02'.repeat(32);
+function show(rules = structuredClone(DEFAULT_SCOPED_SHORTCUTS), onSave = vi.fn().mockResolvedValue(undefined)) {
+    render(<OinkProvider defaultMotion="reduced"><ScopedShortcuts
+        rules={rules} hotkeys={[]} releaseKeys={[]} devices={[{device:target,name:'办公电脑'}]}
+        platform="win" onSave={onSave}/></OinkProvider>);
+    return onSave;
+}
+async function record(label: string, event: Record<string, unknown>) {
+    const button = screen.getByRole('button', { name: `${label}的快捷键` });
+    fireEvent.click(button);
+    await act(async () => {});
+    fireEvent.keyDown(button, event);
+}
+
+it('saves a selected-device rule with an editable trigger and local exclusion', async () => {
+    const save = show();
+    expect((screen.getByRole('switch', {name:'启用「显示桌面」快捷键'}) as HTMLInputElement).checked).toBe(false);
+    fireEvent.change(screen.getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'selected'}});
+    expect(screen.getByRole('alert').textContent).toContain('请选择至少一台目标设备');
+    fireEvent.click(screen.getByRole('checkbox', {name:'办公电脑'}));
+    fireEvent.click(screen.getByRole('switch', {name:'显示桌面 包含本机'}));
+    fireEvent.click(screen.getByRole('switch', {name:'启用「显示桌面」快捷键'}));
+    await record('显示桌面 触发快捷键', {key:'J',code:'KeyJ',ctrlKey:true,altKey:true});
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][0][0]).toMatchObject({scope:'selected',include_self:false,devices:[target],enabled:true,keys:['Ctrl','Alt','J']});
+    expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:true}));
+    expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:false}));
+    expect(backend.onAgentEvent).not.toHaveBeenCalled();
+});
+
+it('records separate Windows and macOS execution chords, clears one platform and removes custom rules', async () => {
+    const save = show();
+    fireEvent.click(screen.getByRole('button', {name:'添加自定义快捷键'}));
+    fireEvent.change(screen.getByRole('textbox', {name:'动作名称'}), {target:{value:'切换窗口'}});
+    await record('切换窗口 Windows 执行快捷键', {key:'Tab',code:'Tab',altKey:true});
+    await record('切换窗口 macOS 执行快捷键', {key:'F11',code:'F11'});
+    await record('切换窗口 触发快捷键', {key:'W',code:'KeyW',ctrlKey:true,altKey:true});
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0][0][2].action).toEqual({kind:'custom',windows:['Alt','Tab'],macos:['F11']});
+    await record('切换窗口 macOS 执行快捷键', {key:'Backspace',code:'Backspace'});
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save.mock.calls[1][0][2].action.macos).toEqual([]);
+    fireEvent.click(within(screen.getByRole('group', {name:'切换窗口'})).getByRole('button', {name:'删除'}));
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    expect(save.mock.calls[2][0]).toHaveLength(2);
+});
+
+it('keeps a failed save visible for retry', async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    show(undefined, save);
+    fireEvent.change(screen.getByRole('combobox', {name:'锁定屏幕 作用范围'}), {target:{value:'current'}});
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    expect((await screen.findByRole('alert')).textContent).toBe('无法保存快捷动作');
+    fireEvent.click(screen.getByRole('button', {name:'保存快捷动作'}));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+});
+
+it('rejects duplicate triggers, existing hotkeys, missing targets and empty custom execution', () => {
+    const rule = structuredClone(DEFAULT_SCOPED_SHORTCUTS[0]);
+    expect(shortcutRulesError([rule,{...rule,id:'another'}],[],[])).toContain('重复');
+    expect(shortcutRulesError([rule],[{action:'toggle_sharing',enabled:true,keys:rule.keys}],[])).toContain('重复');
+    expect(shortcutRulesError([rule],[],rule.keys)).toContain('重复');
+    expect(shortcutRulesError([{...rule,scope:'selected'}],[],[])).toContain('至少一台');
+    const custom: ScopedShortcut = {...rule,action:{kind:'custom',windows:[],macos:[]}};
+    expect(shortcutRulesError([custom],[],[])).toContain('至少一种系统');
+});
+
+it('preserves unsaved edits when an unrelated input snapshot recreates the same rules', () => {
+    const props = {hotkeys:[],releaseKeys:[],devices:[],platform:'win' as const,onSave:vi.fn()};
+    const view = (rules:ScopedShortcut[]) => <OinkProvider defaultMotion="reduced"><ScopedShortcuts {...props} rules={rules}/></OinkProvider>;
+    const rendered = render(view(structuredClone(DEFAULT_SCOPED_SHORTCUTS)));
+    fireEvent.change(screen.getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'current'}});
+    rendered.rerender(view(structuredClone(DEFAULT_SCOPED_SHORTCUTS)));
+    expect((screen.getByRole('combobox', {name:'显示桌面 作用范围'}) as HTMLSelectElement).value).toBe('current');
+});
