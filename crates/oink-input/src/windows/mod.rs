@@ -155,11 +155,15 @@ fn show_desktop() -> Result<(), InputError> {
         )));
     }
     let result = (|| -> windows::core::Result<()> {
+        // SAFETY: COM is initialized on this thread; the interface remains local
+        // to this scope and is dropped before balancing initialization below.
         let shell: IShellDispatch = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER) }?;
         // Explicit minimize, never the Win+D toggle that may restore windows.
+        // SAFETY: the live Shell interface is used on its creating COM apartment.
         unsafe { shell.MinimizeAll() }
     })();
     if initialized.is_ok() {
+        // SAFETY: balance only this function's successful initialization.
         unsafe { CoUninitialize() };
     }
     result.map_err(|e| InputError::Platform(format!("Show desktop: {e}")))

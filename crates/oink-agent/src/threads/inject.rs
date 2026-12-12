@@ -994,10 +994,10 @@ pub(crate) fn start_with_trace(
                         }
                     }
                     InjectItem::Shortcut { action, permit } => {
-                        if permit.take() {
-                            if let Err(error) = native.execute_shortcut(&action) {
-                                tracing::warn!(?action, %error, "shortcut action was not submitted");
-                            }
+                        if permit.take()
+                            && let Err(error) = native.execute_shortcut(&action)
+                        {
+                            tracing::warn!(?action, %error, "shortcut action was not submitted");
                         }
                     }
                     InjectItem::Inject { mut event, from } => {
