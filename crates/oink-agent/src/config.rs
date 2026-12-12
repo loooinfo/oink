@@ -1455,6 +1455,39 @@ mod tests {
         );
         let loaded = AgentConfig::load_from(dir.path()).unwrap();
         assert_eq!(loaded.settings.scoped_shortcuts, rules);
+        rules[0].devices = vec![oink_foundation::DeviceId([3; 32]).to_hex()];
+        let mut custom = rules[1].clone();
+        custom.id = "custom-a".into();
+        custom.action = oink_routing::shortcut::ShortcutAction::Custom {
+            windows: vec!["Alt".into(), "Tab".into()],
+            macos: Vec::new(),
+        };
+        rules.push(custom.clone());
+        custom.id = "custom-b".into();
+        rules.push(custom);
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            AgentConfig::load_from(dir.path()).unwrap().settings.scoped_shortcuts,
+            rules
+        );
+        rules.remove(2);
+        rules[2].action = oink_routing::shortcut::ShortcutAction::Custom {
+            windows: vec!["Ctrl".into(), "X".into()],
+            macos: Vec::new(),
+        };
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            AgentConfig::load_from(dir.path()).unwrap().settings.scoped_shortcuts,
+            rules
+        );
     }
 
     #[test]
