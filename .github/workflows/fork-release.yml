@@ -2,6 +2,12 @@ name: Personal fork test release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build (for example v0.3.8)
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -24,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
@@ -49,9 +56,11 @@ jobs:
           key: personal-tools-windows-rust1.99-about0.9.2-wix5.0.2
       - name: Pin tools and validate release identity
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           npm install --global npm@11.11.0
-          python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['GITHUB_REF_NAME']=='v'+v"
+          python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['RELEASE_TAG']=='v'+v"
           if ! cargo about --version 2>/dev/null | grep -q '0.9.2$'; then cargo install cargo-about --version 0.9.2 --locked --features cli; fi
       - name: Frontend and release checks
         shell: bash
@@ -99,6 +108,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ inputs.tag || github.ref }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
         with:
@@ -126,7 +136,7 @@ jobs:
       - name: Verify assets and publish personal test release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GH_REPO: loooinfo/oink
         run: |
           cd release
