@@ -3,7 +3,7 @@ import { Icon } from 'oink-ui';
 import type { ReactNode } from 'react';
 import type { Platform } from '../window/DesktopWindow';
 import { SHORTCUTS } from './Shortcuts';
-export type SectionId = 'general' | 'appearance' | 'layout' | 'input' | 'clipboard' | 'audio' | 'shortcuts' | 'tools' | 'permissions' | 'diagnostics';
+export type SectionId = 'general' | 'appearance' | 'layout' | 'input' | 'clipboard' | 'audio' | 'shortcuts' | 'sharedShortcuts' | 'tools' | 'permissions' | 'diagnostics';
 type Text = string | ((p: Platform) => string);
 export interface ItemMeta {
     id: string;
@@ -20,6 +20,12 @@ export interface SectionMeta {
     only?: Platform;
     items: ItemMeta[];
 }
+const scopedShortcutItem: ItemMeta = {
+    id:'scopedShortcuts',
+    get label() {return tr('共享快捷键');},
+    get desc() {return tr('把本机快捷键映射为设备组执行的快捷键，最多 5 组，可自行命名。');},
+    get keywords() {return tr('快捷键 热键 显示桌面 锁定屏幕 全部设备 指定设备 自定义');},
+};
 export const text = (t: Text | undefined, p: Platform) => (typeof t === 'function' ? t(p) : t ?? '');
 const PaletteIcon = () => (<Icon>
     <path d="M10 2.8a7.2 7.2 0 0 0 0 14.4c1 0 1.5-.6 1.5-1.4 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5h1.6a3.9 3.9 0 0 0 3.9-3.9C17.7 5.6 14.3 2.8 10 2.8z"/>
@@ -232,7 +238,12 @@ export const SECTIONS: SectionMeta[] = [
             return tr('快捷键');
         },
         icon: <Icon name="command"/>,
-        items: SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } })),
+        items: [...SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } }))],
+    },
+    {
+        id: 'sharedShortcuts', get title() { return tr('共享快捷键'); },
+        icon: <Icon><rect x="2" y="3" width="11" height="8" rx="2"/><path d="M6 14h11m-3-3 3 3-3 3"/></Icon>,
+        items: [scopedShortcutItem],
     },
     {
         id: 'tools', get title() { return tr('工具'); }, icon: <Icon name="settings"/>,
@@ -317,7 +328,7 @@ export const SECTIONS: SectionMeta[] = [
     },
 ];
 export const sectionsFor = (p: Platform, shortcuts = SHORTCUTS): SectionMeta[] => SECTIONS.filter((s) => !s.only || s.only === p)
-    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`})) : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
+    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? [...shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`}))] : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 export function searchSections(p: Platform, query: string, shortcuts = SHORTCUTS): Map<SectionId, Set<string> | 'all'> {
     const q = norm(query);

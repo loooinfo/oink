@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { OinkProvider, Toaster, toast } from 'oink-ui';
 import { agent } from '../api/store';
-import type { Overview } from '../api/types';
+import type { InputSettings, Overview } from '../api/types';
 import { ApiFailure, api as backend, shell } from '../api/client';
 import type { AutoUnlockStatus } from '../api/client';
 import { setLanguage } from '../i18n';
@@ -23,6 +23,28 @@ const prefs = { prefs: DEFAULT_PREFS, set() {}, canEdit: () => true } as unknown
 const perms: Record<PermissionId, PermState> = { accessibility: 'granted', input: 'granted', network: 'not_required', files: 'granted', audio: 'granted' };
 const view = (platform: 'mac' | 'win' = 'mac') => <OinkProvider defaultMotion="reduced"><SettingsPage open platform={platform} api={prefs} capsIme={false} query="" jump={null} onActive={() => {}} version="test" upgrade={{available:false,next:''}} perms={perms} onGrant={() => {}} onLog={() => {}} onAbout={() => {}} onBlocklist={() => {}}/><Toaster/></OinkProvider>;
 const usage = (total: number) => ({ categories: [], total_bytes: total, incomplete: true });
+
+it('persists the shared shortcut receiving switch immediately and keeps unsaved rule changes', async () => {
+  setLanguage('zh-Hans');
+  agent.adopt('input', {hotkeys:[],keyboard_release_keys:[]} as unknown as InputSettings);
+  const save = vi.spyOn(backend, 'setInputSettings').mockResolvedValue(null);
+  try {
+    const {container} = render(view('win'));
+    const panel = container.querySelector<HTMLElement>('[data-item="scopedShortcuts"]')!;
+    expect(panel.closest('[data-section]')?.getAttribute('data-section')).toBe('sharedShortcuts');
+    expect(within(panel).queryByRole('button', {name:/按作用范围执行快捷动作/})).toBeNull();
+    const receive = within(panel).getByRole('switch', {name:'接受其他设备共享快捷动作'}) as HTMLInputElement;
+    expect(receive.checked).toBe(true);
+    fireEvent.change(within(panel).getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'current'}});
+    fireEvent.click(receive);
+    await waitFor(() => expect(receive.checked).toBe(false));
+    expect(save).toHaveBeenCalledExactlyOnceWith({accept_scoped_shortcuts:false});
+    expect(agent.get().input?.accept_scoped_shortcuts).toBe(false);
+    expect((within(panel).getByRole('combobox', {name:'显示桌面 作用范围'}) as HTMLSelectElement).value).toBe('current');
+  } finally {
+    agent.adopt('input', null);
+  }
+});
 
 it.each(['en', 'zh-Hans', 'ja', 'ko'] as const)('shows cached files without an incomplete note or an open-folder button in %s', async language => {
   setLanguage(language);

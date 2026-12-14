@@ -148,13 +148,17 @@ function Cap({ label, index, mouseKey }: {
       </svg> : label}
     </kbd>;
 }
-export function ShortcutRecorder({ platform, value, onChange, onReject, disabled, invalid, label, singleKey = false, placeholder, clearable = false }: {
+export function ShortcutRecorder({ platform, value, onChange, onReject, disabled, invalid, label, singleKey = false, placeholder, clearable = false, keyboardOnly = false, allowUnmodified = false }: {
     platform: Platform;
     singleKey?: boolean;
     /** Shown in the empty state instead of 未设置. */
     placeholder?: string;
     /** Backspace while recording clears the shortcut. */
     clearable?: boolean;
+    /** Scoped actions support keyboard chords only. */
+    keyboardOnly?: boolean;
+    /** Execution chords can include function keys without modifiers. */
+    allowUnmodified?: boolean;
     value: string;
     onChange: (v: string) => void;
     onReject: (reason: string) => void;
@@ -165,12 +169,55 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
     const [recording, setRecording] = useState(false);
     const [mods, setMods] = useState<string[]>([]);
     const [pointer, setPointer] = useState(false);
-    const callbacks = useRef({onChange, onReject, singleKey});
-    callbacks.current = {onChange, onReject, singleKey};
+    const callbacks = useRef({onChange, onReject, singleKey, clearable, allowUnmodified});
+    callbacks.current = {onChange, onReject, singleKey, clearable, allowUnmodified};
     useEffect(() => {
-        if (!recording || disabled) return;
+        if (disabled) { setRecording(false); setMods([]); return; }
+        if (!recording) return;
+        const timeout = setTimeout(() => { setRecording(false); setMods([]); }, 60_000);
         const token = crypto.randomUUID();
         let cancelled = false;
+        if (keyboardOnly) {
+            let unsubscribe: (() => void) | undefined;
+            // Subscribe before admission: the native hook swallows system and
+            // Oink hotkeys that never reach the webview's DOM event handlers.
+            const started = onAgentEvent(event => {
+                if (cancelled || event.type !== 'keyboard_shortcut_recorded' || event.data.token !== token) return;
+                const keys = event.data.keys.map(key => key === 'Ctrl' ? 'Control' : key);
+                const main = keys.at(-1);
+                const modified = keys.length > 1;
+                setRecording(false);
+                setMods([]);
+                if (!modified && (main === 'Escape' || main === 'Tab')) return;
+                if (!modified && main === 'Backspace' && callbacks.current.clearable) {
+                    callbacks.current.onChange('');
+                } else if (!main || main.startsWith('Unsupported(')) {
+                    callbacks.current.onReject(tr('无法录制快捷动作'));
+                } else if (!modified && !callbacks.current.allowUnmodified) {
+                    callbacks.current.onReject(tr('至少要带一个修饰键'));
+                } else {
+                    callbacks.current.onChange(keys.join('+'));
+                }
+            }).then(unlisten => {
+                unsubscribe = unlisten;
+                if (cancelled) { unlisten(); return; }
+                return call('record_scoped_shortcut', {token, active:true});
+            });
+            void started.catch(() => {
+                if (!cancelled) {
+                    setRecording(false);
+                    setMods([]);
+                    callbacks.current.onReject(tr('无法录制快捷动作'));
+                }
+            });
+            return () => {
+                cancelled = true;
+                clearTimeout(timeout);
+                unsubscribe?.();
+                // Preserve ordering if subscription/admission is still in flight.
+                void started.catch(() => {}).then(() => call('record_scoped_shortcut', {token, active:false})).catch(() => {});
+            };
+        }
         let unsubscribe: (() => void) | undefined;
         // WKWebView does not consistently deliver X1/X2 DOM events. Capture in
         // the input owner also prevents an existing binding from firing first.
@@ -188,14 +235,13 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
         }).catch(() => {
             if (!cancelled) callbacks.current.onReject(tr('无法录制鼠标快捷键'));
         });
-        const timeout = setTimeout(() => { setRecording(false); setMods([]); }, 60_000);
         return () => {
             cancelled = true;
             clearTimeout(timeout);
             unsubscribe?.();
             void call('record_mouse_shortcut', {token, active:false}).catch(() => {});
         };
-    }, [recording, disabled]);
+    }, [recording, disabled, keyboardOnly]);
     const keys = splitKeys(value);
     const stop = () => { setRecording(false); setMods([]); };
     const start = () => { if (!disabled && !recording) {
@@ -212,7 +258,8 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
             }
             return;
         }
-        if (!singleKey && e.key === 'Tab') {
+        if (keyboardOnly) { e.preventDefault(); return; }
+        if (!singleKey && e.key === 'Tab' && (!keyboardOnly || !heldMods(e).length)) {
             stop();
             return;
         }
@@ -225,7 +272,7 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
             onChange(key);
             return;
         }
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && (!keyboardOnly || !heldMods(e).length)) {
             stop();
             return;
         }
@@ -240,7 +287,7 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
             return;
         }
         stop();
-        if (!held.length) {
+        if (!held.length && !allowUnmodified) {
             onReject(tr('至少要带一个修饰键'));
             return;
         }

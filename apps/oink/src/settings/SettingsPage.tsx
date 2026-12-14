@@ -24,6 +24,7 @@ import { AutoUnlockControl } from './AutoUnlock';
 import { UpdateChannel, UpdateCheck, UpdatePreferences, manualUpdates } from './UpdatePreferences';
 import { SHORTCUTS, deviceShortcuts, ShortcutRecorder, spokenKeys } from './Shortcuts';
 import type { ShortcutId } from './Shortcuts';
+import { ScopedShortcuts, DEFAULT_SCOPED_SHORTCUTS } from './ScopedShortcuts';
 import type { LogLevel, PermissionId, Prefs, PrefsApi } from './prefs';
 import { searchSections, sectionsFor, text } from './schema';
 import { LayoutProfileFailure } from '../api/layoutProfiles';
@@ -279,6 +280,23 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
     } => {
         const sw = (k: keyof Prefs) => ({ node: <Switch aria-label={label} checked={prefs[k] as boolean} onChange={toggle(k, label)}/> });
         switch (item.id) {
+            case 'scopedShortcuts':
+                return {node:agentState.input?<ScopedShortcuts
+                    rules={agentState.input.scoped_shortcuts ?? DEFAULT_SCOPED_SHORTCUTS}
+                    hotkeys={agentState.input.hotkeys ?? []}
+                    releaseKeys={agentState.input.keyboard_release_keys ?? []}
+                    devices={agentState.cards?.cards ?? []} platform={platform}
+                    acceptRemote={agentState.input.accept_scoped_shortcuts ?? true}
+                    onAcceptRemoteChange={async enabled=>{
+                        await backend.setInputSettings({accept_scoped_shortcuts:enabled});
+                        const current=agent.get().input;
+                        if(current) agent.adopt('input',{...current,accept_scoped_shortcuts:enabled});
+                    }}
+                    onSave={async rules=>{
+                        await backend.setInputSettings({scoped_shortcuts:rules});
+                        const current=agent.get().input;
+                        if(current) agent.adopt('input',{...current,scoped_shortcuts:rules});
+                    }}/>:<span className="setp__note">{tr('不可用')}</span>};
             case 'crashReports': {
                 const description = text(item.desc, platform);
                 const privacy = 'https://github.com/oinkvm/oink/blob/main/PRIVACY.md';
@@ -522,10 +540,12 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
         {shown.map((s) => {
             const keep = found.get(s.id)!;
             const items = s.items.filter((i) => keep === 'all' || keep.has(i.id));
+            const Card = s.id === 'sharedShortcuts' ? 'div' : Group;
             return (<section key={s.id} className="setp__sec" data-section={s.id} aria-labelledby={`${uid}-${s.id}`}>
               <h2 className="setp__title" id={`${uid}-${s.id}`}>{hl(s.title, query)}</h2>
+              {s.id === 'sharedShortcuts' && <p className="setp__lead">{tr('把本机快捷键映射为设备组执行的快捷键，最多 5 组，可自行命名。')}</p>}
               {s.id === 'permissions' && <p className="setp__lead">{tr('Oink 需要这些系统权限。没有授权的，对应的共享功能不可用。')}</p>}
-              <Group className="setp__card" aria-busy={api.pending}>
+              <Card className="setp__card" aria-busy={api.pending}>
                 {items.length === 0 && <p className="setp__none">{tr('暂无可调整的设置')}</p>}
                 {items.map((i) => {
                     const label = text(i.label, platform);
@@ -533,6 +553,7 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
                     const desc = c.desc ?? (i.desc ? hl(text(i.desc, platform), query) : undefined);
                     const node = api.canEdit(i.id) || ['touchpadInject','nativeMultifinger','macScrollFeel'].includes(i.id) ? c.node : <span className="setp__note">{tr('不可用')}</span>;
                     const marks = { id: i.id === 'virtualMicrophone' ? 'settings-virtual-microphone' : undefined, 'data-item': i.id, 'data-parent': i.parent, 'data-flash': flash?.id === i.id ? flash.n : undefined, onAnimationEnd: () => setFlash(null) };
+                    if (i.id === 'scopedShortcuts') return <div key={i.id} {...marks}>{node}</div>;
                     if (c.panel)
                         return (<Accordion key={i.id} {...marks} variant="plain" headingLevel={3} className="setp__row setp__acc" items={[{ value: i.id, content: node,
                             title: <span className="ok-row__text"><span className="ok-row__label">{hl(label, query)}</span>{desc && <span className="ok-row__desc">{desc}</span>}</span> }]}/>);
@@ -541,7 +562,7 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
                       {node}
                     </ItemRow>);
                 })}
-              </Group>
+              </Card>
             </section>);
         })}
         {empty && (<div className="setp__empty">

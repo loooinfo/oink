@@ -9,8 +9,16 @@ const backend = vi.hoisted(() => ({call: vi.fn().mockResolvedValue(null), handle
 vi.mock('../api/client', () => ({call: backend.call, onAgentEvent: async (handler: any) => { backend.handler = handler; return () => { backend.handler = undefined; }; }}));
 vi.mock('oink-ui', () => ({animate: vi.fn(), VisuallyHidden: ({children}: any) => <span>{children}</span>}));
 afterEach(cleanup);
-beforeEach(() => { setLanguage('zh-Hans'); backend.call.mockClear(); });
+beforeEach(() => { setLanguage('zh-Hans'); backend.call.mockReset().mockResolvedValue(null); });
 describe('mouse shortcut recorder', () => {
+  it.each(['Tab','Escape'])('preserves cancellation with modifiers for the existing %s recorder', key => {
+    const change=vi.fn();
+    render(<ShortcutRecorder platform="win" value="" onChange={change} onReject={vi.fn()} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.keyDown(screen.getByRole('button'),{key,code:key,altKey:true});
+    expect(change).not.toHaveBeenCalled();
+    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
+  });
   it.each(['Mouse3', 'Mouse4', 'Mouse5'].flatMap(key => [false,true].map(ctrl=>({key,ctrl}))))('records $key with Control=$ctrl from native capture', async ({key,ctrl}) => {
     const change = vi.fn();
     render(<ShortcutRecorder platform="mac" value="" onChange={change} onReject={vi.fn()} label="test"/>);
@@ -55,4 +63,103 @@ describe('mouse shortcut recorder', () => {
     expect(spokenKeys('mac','Mouse3')).not.toContain('Mouse3');
     expect(spokenKeys('mac','Mouse5')).not.toContain('Mouse5');
   });
+});
+
+describe('scoped shortcut recording admission', () => {
+  it('waits for native suppression and releases the same token after recording', async () => {
+    let acknowledge!: (v: null) => void;
+    backend.call.mockImplementationOnce(() => new Promise(resolve => { acknowledge=resolve; }));
+    const change=vi.fn();
+    render(<ShortcutRecorder keyboardOnly platform="win" value="" onChange={change} onReject={vi.fn()} label="test"/>);
+    const button=screen.getByRole('button');
+    fireEvent.click(button);
+    fireEvent.keyDown(button,{key:'D',code:'KeyD',ctrlKey:true});
+    expect(change).not.toHaveBeenCalled();
+    await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token;
+    await act(async () => { acknowledge(null); });
+    fireEvent.keyDown(button,{key:'D',code:'KeyD',ctrlKey:true});
+    expect(change).not.toHaveBeenCalled();
+    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token,keys:['Ctrl','D']}}));
+    expect(change).toHaveBeenCalledWith('Control+D');
+    expect(backend.call).toHaveBeenLastCalledWith('record_scoped_shortcut',{token,active:false});
+  });
+  it('refuses recording when native suppression fails', async () => {
+    backend.call.mockRejectedValueOnce(new Error('unavailable'));
+    const change=vi.fn(), reject=vi.fn();
+    render(<ShortcutRecorder keyboardOnly platform="win" value="" onChange={change} onReject={reject} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));
+    await act(async () => {});
+    expect(reject).toHaveBeenCalledWith('无法录制快捷动作');
+    expect(change).not.toHaveBeenCalled();
+    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
+  });
+  it('cleans up a late admission after the recorder unmounts', async () => {
+    let acknowledge!: (v:null) => void;
+    backend.call.mockImplementationOnce(() => new Promise(resolve => { acknowledge=resolve; }));
+    const view=render(<ShortcutRecorder keyboardOnly platform="win" value="" onChange={vi.fn()} onReject={vi.fn()} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));
+    await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token;
+    view.unmount();
+    await act(async () => { acknowledge(null); });
+    expect(backend.call).toHaveBeenLastCalledWith('record_scoped_shortcut',{token,active:false});
+  });
+});
+
+
+describe('native keyboard shortcut recording', () => {
+  it.each([['Meta','D'], ['Alt','Tab'], ['Alt','Escape'], ['Ctrl','Alt','H'], ['F11']])('accepts captured %j independently of DOM delivery', async (...keys) => {
+    const change=vi.fn();
+    render(<ShortcutRecorder keyboardOnly allowUnmodified platform="win" value="" onChange={change} onReject={vi.fn()} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));
+    await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token;
+    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token,keys}}));
+    expect(change).toHaveBeenCalledWith(keys.map(k=>k==='Ctrl'?'Control':k).join('+'));
+    expect(backend.call).toHaveBeenLastCalledWith('record_scoped_shortcut',{token,active:false});
+  });
+  it.each(['Escape','Tab','Backspace'])('handles unmodified %s after native capture', async key => {
+    const change=vi.fn();
+    render(<ShortcutRecorder keyboardOnly clearable platform="win" value="Meta+D" onChange={change} onReject={vi.fn()} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));
+    await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token;
+    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token,keys:[key]}}));
+    if (key==='Backspace') expect(change).toHaveBeenCalledWith('');
+    else expect(change).not.toHaveBeenCalled();
+    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
+  });
+  it('ignores stale tokens and events after blur', async () => {
+    const change=vi.fn();
+    render(<ShortcutRecorder keyboardOnly platform="win" value="" onChange={change} onReject={vi.fn()} label="test"/>);
+    const button=screen.getByRole('button');fireEvent.click(button);
+    await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token, handler=backend.handler!;
+    await act(async () => handler({type:'keyboard_shortcut_recorded',data:{token:'old',keys:['Meta','D']}}));
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.blur(button);
+    await act(async () => handler({type:'keyboard_shortcut_recorded',data:{token,keys:['Meta','D']}}));
+    expect(change).not.toHaveBeenCalled();
+  });
+  it('rejects native keys lacking modifiers for triggers', async () => {
+    const reject=vi.fn();
+    render(<ShortcutRecorder keyboardOnly platform="win" value="" onChange={vi.fn()} onReject={reject} label="test"/>);
+    fireEvent.click(screen.getByRole('button'));await act(async () => {});
+    const token=backend.call.mock.calls[0][1].token;
+    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token,keys:['D']}}));
+    expect(reject).toHaveBeenCalledWith('至少要带一个修饰键');
+  });
+});
+
+it('ends the native UI recorder when capture is withdrawn', async () => {
+  const change=vi.fn(), reject=vi.fn();
+  render(<ShortcutRecorder keyboardOnly platform="win" value="Meta+D" onChange={change} onReject={reject} label="test"/>);
+  fireEvent.click(screen.getByRole('button'));await act(async () => {});
+  const token=backend.call.mock.calls[0][1].token;
+  await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token,keys:[]}}));
+  expect(change).not.toHaveBeenCalled();
+  expect(reject).toHaveBeenCalledWith('无法录制快捷动作');
+  expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
+  expect(backend.call).toHaveBeenLastCalledWith('record_scoped_shortcut',{token,active:false});
 });
