@@ -241,6 +241,7 @@ impl Node {
         )));
         input.send(InputCommand::LocalFeel(self.inner.input_backend.feel_profile()));
         input.send(InputCommand::ScopedShortcuts(settings.scoped_shortcuts.clone()));
+        input.send(InputCommand::AcceptScopedShortcuts(settings.accept_scoped_shortcuts));
         input.send(InputCommand::EventFrequency(settings.event_frequency));
         let injection = self.inner.input_backend.injection_available();
         input.send(InputCommand::InjectionAvailable(injection));
@@ -447,6 +448,7 @@ fn application_profile() -> oink_network::negotiation::OfferProfile {
                 "oink.input.touchpad-options/1",
                 "oink.input.keymap-none/1",
                 oink_routing::control::WINDOWS_LOCK_CAPABILITY,
+                oink_routing::shortcut::CAPABILITY,
                 "oink.input.scroll-pixels/1",
                 "oink.notify/1",
                 "oink.notify.microphone/1",

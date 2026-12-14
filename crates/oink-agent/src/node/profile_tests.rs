@@ -15,6 +15,14 @@ fn options(data_dir: &std::path::Path) -> NodeOptions {
 }
 
 #[test]
+fn scoped_shortcuts_are_negotiated_by_the_actual_application_profile() {
+    let offer = Node::offer_profile();
+    let agreement = oink_protocol::v1::admission::Agreement::new(offer.capabilities).unwrap();
+    assert!(agreement.contains(oink_routing::shortcut::CAPABILITY));
+    assert!(!oink_protocol::v1::registry::BASELINE.contains(&oink_routing::shortcut::CAPABILITY));
+}
+
+#[test]
 fn user_profile_installs_everything_and_prelogin_only_network_routing_display_input() {
     let user = Profile::User.components();
     assert!(user.content && user.audio && user.companions && user.pairing && user.reports && user.create_identity);

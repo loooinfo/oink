@@ -511,6 +511,11 @@ fn scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically() {
     let server = rt.block_on(Server::start(node.clone())).unwrap();
     let remote = RemoteApi::new(dir.path());
     assert_eq!(remote.input_settings().unwrap().scoped_shortcuts, shortcut::defaults());
+    assert!(remote.input_settings().unwrap().accept_scoped_shortcuts);
+    remote
+        .set_input_settings(serde_json::from_value(json!({"accept_scoped_shortcuts":false})).unwrap())
+        .unwrap();
+    assert!(!remote.input_settings().unwrap().accept_scoped_shortcuts);
     // Success acknowledges actual input-owner suppression, not only queue admission.
     remote.record_scoped_shortcut("audit-recorder".into(), true).unwrap();
     remote.record_scoped_shortcut("audit-recorder".into(), false).unwrap();
@@ -523,6 +528,7 @@ fn scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically() {
     let path = dir.path().join("settings.json");
     let before = std::fs::read(&path).unwrap();
     assert_eq!(remote.input_settings().unwrap().scoped_shortcuts, rules);
+    assert!(!remote.input_settings().unwrap().accept_scoped_shortcuts);
     let mut duplicate = rules.clone();
     duplicate[1].keys = rules[0].keys.clone();
     assert!(
@@ -548,6 +554,12 @@ fn scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically() {
     assert_eq!(std::fs::read(&path).unwrap(), before);
     rt.block_on(server.close());
     rt.block_on(node.shutdown());
+    assert!(
+        !oink_agent::config::AgentConfig::load_from(dir.path())
+            .unwrap()
+            .settings
+            .accept_scoped_shortcuts
+    );
     assert_eq!(
         oink_agent::config::AgentConfig::load_from(dir.path())
             .unwrap()

@@ -25,6 +25,7 @@ struct Pending {
 pub(super) struct State {
     bindings: Vec<(crate::Chord, ScopedShortcut)>,
     capable: HashSet<DeviceId>,
+    block_remote: bool,
     next_id: u64,
     pending: Vec<Pending>,
     seen: HashMap<(Boot, [u8; 16]), u64>,
@@ -32,6 +33,11 @@ pub(super) struct State {
     recording: Option<(String, Micros)>,
 }
 impl Router {
+    /// Local permission changes also revoke remote actions still in the native queue.
+    pub fn set_accept_scoped_shortcuts(&mut self, enabled: bool) {
+        self.shortcuts.block_remote = !enabled;
+        self.refresh_shortcut_permits();
+    }
     /// A token-bound, expiring UI lease suppresses scoped actions while editing a chord.
     pub fn record_scoped_shortcut(&mut self, token: String, active: bool, now: Micros) {
         if active {
@@ -213,7 +219,8 @@ impl Router {
             && (if source == self.me() {
                 request.source_instance == self.session
             } else {
-                self.shortcuts.capable.contains(&source)
+                !self.shortcuts.block_remote
+                    && self.shortcuts.capable.contains(&source)
                     && self.input_ready(source)
                     && self.peers.get(&source).and_then(|p| p.session) == Some(request.source_instance)
             })

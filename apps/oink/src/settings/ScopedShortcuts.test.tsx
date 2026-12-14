@@ -19,7 +19,7 @@ const target = '02'.repeat(32);
 function show(rules = structuredClone(DEFAULT_SCOPED_SHORTCUTS), onSave = vi.fn().mockResolvedValue(undefined)) {
     render(<OinkProvider defaultMotion="reduced"><ScopedShortcuts
         rules={rules} hotkeys={[]} releaseKeys={[]} devices={[{device:target,name:'办公电脑'}]}
-        platform="win" onSave={onSave}/></OinkProvider>);
+        platform="win" onSave={onSave} acceptRemote onAcceptRemoteChange={vi.fn().mockResolvedValue(undefined)}/></OinkProvider>);
     return onSave;
 }
 async function record(label: string, event: Record<string, unknown>) {
@@ -87,10 +87,30 @@ it('rejects duplicate triggers, existing hotkeys, missing targets and empty cust
 });
 
 it('preserves unsaved edits when an unrelated input snapshot recreates the same rules', () => {
-    const props = {hotkeys:[],releaseKeys:[],devices:[],platform:'win' as const,onSave:vi.fn()};
+    const props = {hotkeys:[],releaseKeys:[],devices:[],platform:'win' as const,onSave:vi.fn(),acceptRemote:true,onAcceptRemoteChange:vi.fn()};
     const view = (rules:ScopedShortcut[]) => <OinkProvider defaultMotion="reduced"><ScopedShortcuts {...props} rules={rules}/></OinkProvider>;
     const rendered = render(view(structuredClone(DEFAULT_SCOPED_SHORTCUTS)));
     fireEvent.change(screen.getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'current'}});
     rendered.rerender(view(structuredClone(DEFAULT_SCOPED_SHORTCUTS)));
     expect((screen.getByRole('combobox', {name:'显示桌面 作用范围'}) as HTMLSelectElement).value).toBe('current');
+});
+
+it('changes receiving immediately while preserving unsaved rules and reports failures for retry', async () => {
+    const change = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    const props = {rules:structuredClone(DEFAULT_SCOPED_SHORTCUTS),hotkeys:[],releaseKeys:[],devices:[],platform:'win' as const,onSave:vi.fn(),onAcceptRemoteChange:change};
+    const view = (acceptRemote:boolean) => <OinkProvider defaultMotion="reduced"><ScopedShortcuts {...props} acceptRemote={acceptRemote}/></OinkProvider>;
+    const rendered = render(view(true));
+    const receiving = screen.getByRole('switch', {name:'接受其他设备共享快捷动作'}) as HTMLInputElement;
+    expect(receiving.checked).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'current'}});
+    fireEvent.click(receiving);
+    expect((await screen.findByRole('alert')).textContent).toBe('无法更改共享快捷动作接收设置');
+    expect(receiving.checked).toBe(true);
+    fireEvent.click(receiving);
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(2));
+    expect(change).toHaveBeenLastCalledWith(false);
+    rendered.rerender(view(false));
+    expect(receiving.checked).toBe(false);
+    expect((screen.getByRole('combobox', {name:'显示桌面 作用范围'}) as HTMLSelectElement).value).toBe('current');
+    expect(props.onSave).not.toHaveBeenCalled();
 });

@@ -286,6 +286,12 @@ export function SettingsPage({ open, platform, api, capsIme, query, jump, onActi
                     hotkeys={agentState.input.hotkeys ?? []}
                     releaseKeys={agentState.input.keyboard_release_keys ?? []}
                     devices={agentState.cards?.cards ?? []} platform={platform}
+                    acceptRemote={agentState.input.accept_scoped_shortcuts ?? true}
+                    onAcceptRemoteChange={async enabled=>{
+                        await backend.setInputSettings({accept_scoped_shortcuts:enabled});
+                        const current=agent.get().input;
+                        if(current) agent.adopt('input',{...current,accept_scoped_shortcuts:enabled});
+                    }}
                     onSave={async rules=>{
                         await backend.setInputSettings({scoped_shortcuts:rules});
                         const current=agent.get().input;

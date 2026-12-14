@@ -216,6 +216,8 @@ export interface InputSettings {
   pointer: PointerSettings;
   hotkeys: Hotkey[];
   scoped_shortcuts?: ScopedShortcut[];
+  /** Device-local receiving permission; defaults to true for older snapshots. */
+  accept_scoped_shortcuts?: boolean;
   gestures_enabled: boolean;
 
   return_pointer_on_display_sleep: boolean;

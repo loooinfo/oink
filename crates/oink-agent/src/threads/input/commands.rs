@@ -10,7 +10,7 @@ use std::sync::{
 };
 
 const ACTION_CAPACITY: usize = 1024;
-const LOCAL_STATE_CAPACITY: usize = 25;
+const LOCAL_STATE_CAPACITY: usize = 26;
 const STATE_CAPACITY: usize = LOCAL_STATE_CAPACITY + 2 * oink_protocol::v1::limits::MEMBERS;
 
 type StateKey = (u8, Option<oink_foundation::DeviceId>);
@@ -37,6 +37,7 @@ fn state_key(command: &InputCommand) -> Option<StateKey> {
         VolumeExit(..) => 11,
         Hotkeys(_) => 12,
         ScopedShortcuts(_) => 24,
+        AcceptScopedShortcuts(_) => 25,
         EventFrequency(_) => 13,
         DndAvailable(_) => 14,
         // Shutdown must remain deliverable even when action admission is exhausted.
@@ -106,6 +107,7 @@ impl Clone for StateCommand {
             VolumeExit(v, keep) => VolumeExit(v.clone(), keep.clone()),
             Hotkeys(v) => Hotkeys(v.clone()),
             ScopedShortcuts(v) => ScopedShortcuts(v.clone()),
+            AcceptScopedShortcuts(v) => AcceptScopedShortcuts(*v),
             EventFrequency(v) => EventFrequency(*v),
             DndAvailable(v) => DndAvailable(*v),
             Stop => Stop,

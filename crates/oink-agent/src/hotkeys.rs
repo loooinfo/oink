@@ -288,8 +288,12 @@ impl Node {
     /// 把快捷键交给路由（启动时、设置变化时），立即生效。
     pub(crate) fn apply_hotkeys(&self, list: &[Hotkey]) {
         if let Ok(input) = self.input_thread() {
+            let settings = self.settings();
+            input.send(crate::threads::input::InputCommand::AcceptScopedShortcuts(
+                settings.accept_scoped_shortcuts,
+            ));
             input.send(crate::threads::input::InputCommand::ScopedShortcuts(
-                self.settings().scoped_shortcuts,
+                settings.scoped_shortcuts,
             ));
             let mut applied = crate::node::lock(&self.inner.applied_hotkeys);
             if applied.as_deref() == Some(list) {

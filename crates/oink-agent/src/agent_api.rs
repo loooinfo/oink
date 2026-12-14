@@ -763,6 +763,7 @@ pub(crate) fn input_settings(node: &Node) -> InputSettings {
     let contacts_injection_available = node.contacts_injection_available();
     InputSettings {
         scoped_shortcuts: s.scoped_shortcuts.clone(),
+        accept_scoped_shortcuts: s.accept_scoped_shortcuts,
         keyboard_release_keys: crate::api::keyboard_release_keys(),
         mac_caps_switches_input_source: node.input_backend().caps_lock_switches_input_source(),
         key_support: KeySupport::default(),
@@ -1547,6 +1548,9 @@ impl AgentApi for Node {
             }
             if patch.value().get("scoped_shortcuts").is_some() {
                 candidate.scoped_shortcuts = s.scoped_shortcuts.clone();
+            }
+            if patch.value().get("accept_scoped_shortcuts").is_some() {
+                candidate.accept_scoped_shortcuts = s.accept_scoped_shortcuts;
             }
         })?;
         drop(_gate);

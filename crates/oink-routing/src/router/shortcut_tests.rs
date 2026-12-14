@@ -7,6 +7,79 @@ const C: DeviceId = DeviceId([3; 32]);
 const D: KeyCode = KeyCode::keyboard(0x07);
 
 #[test]
+fn receiving_can_be_disabled_without_blocking_local_actions_or_sending() {
+    let mut source = router(A, Os::Windows);
+    source.set_accept_scoped_shortcuts(false);
+    source.set_scoped_shortcuts(vec![binding()]);
+    down(&mut source);
+    let outputs = up(&mut source);
+    assert!(outputs.iter().any(|o| matches!(o, Output::ExecuteShortcut { .. })));
+    assert_eq!(requests(&outputs).len(), 2);
+    let request = requests(&outputs)
+        .into_iter()
+        .find(|r| r.target.device_id == B)
+        .unwrap();
+    let mut target = router(B, Os::Windows);
+    target.set_accept_scoped_shortcuts(false);
+    target.input_message(A, Message::Control(ControlMsg::ScopedShortcut(request.clone())), 5);
+    assert!(
+        !target
+            .drain_outputs()
+            .iter()
+            .any(|o| matches!(o, Output::ExecuteShortcut { .. }))
+    );
+    target.set_accept_scoped_shortcuts(true);
+    target.input_message(A, Message::Control(ControlMsg::ScopedShortcut(request)), 6);
+    assert!(
+        target
+            .drain_outputs()
+            .iter()
+            .any(|o| matches!(o, Output::ExecuteShortcut { .. }))
+    );
+}
+
+#[test]
+fn disabling_receiving_revokes_queued_remote_actions_and_keeps_local_permits() {
+    let mut source = router(A, Os::Windows);
+    source.set_scoped_shortcuts(vec![binding()]);
+    down(&mut source);
+    let outputs = up(&mut source);
+    let local = outputs
+        .iter()
+        .find_map(|o| match o {
+            Output::ExecuteShortcut { permit, .. } => Some(permit.clone()),
+            _ => None,
+        })
+        .unwrap();
+    let request = requests(&outputs)
+        .into_iter()
+        .find(|r| r.target.device_id == B)
+        .unwrap();
+    let mut target = router(B, Os::Windows);
+    target.input_message(A, Message::Control(ControlMsg::ScopedShortcut(request.clone())), 5);
+    let remote = target
+        .drain_outputs()
+        .into_iter()
+        .find_map(|o| match o {
+            Output::ExecuteShortcut { permit, .. } => Some(permit),
+            _ => None,
+        })
+        .unwrap();
+    target.set_accept_scoped_shortcuts(false);
+    target.set_accept_scoped_shortcuts(true);
+    assert!(!remote.take());
+    target.input_message(A, Message::Control(ControlMsg::ScopedShortcut(request)), 6);
+    assert!(
+        !target
+            .drain_outputs()
+            .iter()
+            .any(|o| matches!(o, Output::ExecuteShortcut { .. }))
+    );
+    source.set_accept_scoped_shortcuts(false);
+    assert!(local.take());
+}
+
+#[test]
 fn recording_lease_suppresses_actions_and_is_token_bound_and_expiring() {
     let mut source = router(A, Os::Windows);
     source.set_scoped_shortcuts(vec![binding()]);

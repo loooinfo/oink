@@ -1104,6 +1104,9 @@ impl Driver {
                 self.adapter.router_mut().set_hotkeys(hotkeys);
             }
             InputCommand::ScopedShortcuts(bindings) => self.adapter.router_mut().set_scoped_shortcuts(bindings),
+            InputCommand::AcceptScopedShortcuts(enabled) => {
+                self.adapter.router_mut().set_accept_scoped_shortcuts(enabled)
+            }
             InputCommand::EventFrequency(frequency) => {
                 if self.budget.frequency() != frequency {
                     self.flush_motion_for(crate::diagnostics::handoff::FlushReason::FrequencyChanged, None);

@@ -1082,4 +1082,7 @@ export const en = {
   "按作用范围执行快捷动作": "Shortcut actions by target scope",
   "显示桌面、锁定屏幕，或在多台设备上执行自定义快捷键": "Show the desktop, lock the screen, or run a custom shortcut on multiple devices",
   "快捷键 热键 显示桌面 锁定屏幕 全部设备 指定设备 自定义": "shortcut hotkey desktop lock screen all devices selected custom",
+  "接受其他设备共享快捷动作": "Accept shared shortcut actions from other devices",
+  "开启后，本机接受同组设备发来的快捷动作，无需配置相同规则。": "When enabled, this device accepts shortcut actions from devices in the same group without matching local rules.",
+  "无法更改共享快捷动作接收设置": "Unable to change shared shortcut receiving settings",
 } as const satisfies Record<string, Message>;

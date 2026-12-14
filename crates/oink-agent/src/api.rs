@@ -1074,6 +1074,9 @@ pub struct InputSettings {
     pub hotkeys: Vec<Hotkey>,
     #[serde(default = "oink_routing::shortcut::defaults")]
     pub scoped_shortcuts: Vec<oink_routing::shortcut::ScopedShortcut>,
+    /// Device-local receiving permission. Older settings default to accepting.
+    #[serde(default = "default_true")]
+    pub accept_scoped_shortcuts: bool,
     /// 触摸板手势转发给正在操作的那台（`RoutingSettings::forward_gestures`）：目标是 Mac 时重放，
     /// 是 Windows 时优先原生触点（由组设置控制），否则映射为快捷键。关闭时控制其他设备期间的手势被忽略。
     pub gestures_enabled: bool,
@@ -3219,6 +3222,7 @@ fn test_input_settings() -> InputSettings {
         },
         hotkeys: Vec::new(),
         scoped_shortcuts: oink_routing::shortcut::defaults(),
+        accept_scoped_shortcuts: true,
         gestures_enabled: true,
         return_pointer_on_display_sleep: true,
         wake_displays_on_input: true,
@@ -3230,6 +3234,22 @@ fn test_input_settings() -> InputSettings {
 #[cfg(test)]
 mod input_validation_tests {
     use super::*;
+    #[test]
+    fn old_input_settings_accept_scoped_shortcuts_by_default() {
+        let mut value = serde_json::to_value(test_input_settings()).unwrap();
+        value.as_object_mut().unwrap().remove("accept_scoped_shortcuts");
+        assert!(
+            serde_json::from_value::<InputSettings>(value.clone())
+                .unwrap()
+                .accept_scoped_shortcuts
+        );
+        value["accept_scoped_shortcuts"] = false.into();
+        assert!(
+            !serde_json::from_value::<InputSettings>(value)
+                .unwrap()
+                .accept_scoped_shortcuts
+        );
+    }
     #[test]
     fn old_input_settings_default_foreground_capture_off() {
         let mut value = serde_json::to_value(test_input_settings()).unwrap();

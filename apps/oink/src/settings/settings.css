@@ -240,11 +240,19 @@ mark.setp__hit { background: var(--ok-accent-tint); color: inherit; border-radiu
 .setp__unlock-on { color: var(--ok-success); width: 18px; height: 18px; }
 .setp__unlock-failed { color: var(--ok-warning); width: 18px; height: 18px; }
 .setp__disabled-btn { display: inline-flex; }
-.scoped-shortcuts { display: grid; gap: 12px; width: 100%; }
-.scoped-shortcuts__rule { display: grid; gap: 12px; margin: 0; padding: 12px; border: 1px solid var(--ok-border); border-radius: 10px; min-width: 0; }
-.scoped-shortcuts__rule legend { padding: 0 6px; }
-.scoped-shortcuts__line, .scoped-shortcuts__rule > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.scoped-shortcuts__rule select { font: inherit; color: inherit; background: var(--ok-bg); border: 1px solid var(--ok-border); border-radius: 6px; padding: 6px; }
+.scoped-shortcuts { display: grid; gap: 16px; width: 100%; }
+.scoped-shortcuts__receive { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ok-line); }
+.scoped-shortcuts__receive > div { min-width: 0; }
+.scoped-shortcuts__receive span { font: 500 14px/1.4 var(--ok-font); color: var(--ok-text); }
+.scoped-shortcuts__receive p { margin: 4px 0 0; font: 400 13px/1.5 var(--ok-font); color: var(--ok-text-2); }
+.scoped-shortcuts__receive .ok-switch, .scoped-shortcuts__header .ok-switch { flex: none; }
+.scoped-shortcuts__rule { margin: 0; padding: 0; border: 1px solid var(--ok-line-2); border-radius: 10px; min-width: 0; overflow: hidden; background: var(--ok-surface); }
+.scoped-shortcuts__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: var(--ok-fill); border-bottom: 1px solid var(--ok-line); }
+.scoped-shortcuts__header h3 { margin: 0; font: 600 15px/1.4 var(--ok-font); color: var(--ok-text); overflow-wrap: anywhere; }
+.scoped-shortcuts__body { display: grid; gap: 14px; padding: 16px; font: 400 13px/1.5 var(--ok-font); }
+.scoped-shortcuts__line, .scoped-shortcuts__body > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.scoped-shortcuts__line > span, .scoped-shortcuts__body > label { color: var(--ok-text-2); }
+.scoped-shortcuts__rule select { max-width: 100%; font: inherit; color: var(--ok-text); background: var(--ok-well); border: 1px solid var(--ok-line-2); border-radius: 6px; padding: 6px; }
 .scoped-shortcuts__targets { display: grid; gap: 6px; }
 .scoped-shortcuts__targets label { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .scoped-shortcuts__buttons { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }

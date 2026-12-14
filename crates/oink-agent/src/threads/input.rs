@@ -129,6 +129,7 @@ pub enum InputCommand {
     ),
     Hotkeys(Vec<oink_routing::HotkeyBinding>),
     ScopedShortcuts(Vec<oink_routing::shortcut::ScopedShortcut>),
+    AcceptScopedShortcuts(bool),
     RecordMouseShortcut {
         token: String,
         active: bool,
