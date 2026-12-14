@@ -139,36 +139,6 @@ fn execute_isolated_shortcut(keys: &[KeyCode]) -> Result<(), InputError> {
     result
 }
 
-fn show_desktop() -> Result<(), InputError> {
-    use windows::Win32::Foundation::RPC_E_CHANGED_MODE;
-    use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-    };
-    use windows::Win32::UI::Shell::{IShellDispatch, Shell};
-    // SAFETY: this worker owns the temporary COM reference and balances its
-    // successful initialization after dropping the interface. An existing
-    // apartment stays owned by its original caller.
-    let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
-    if initialized.is_err() && initialized != RPC_E_CHANGED_MODE {
-        return Err(InputError::Platform(format!(
-            "Show desktop COM initialization: {initialized:?}"
-        )));
-    }
-    let result = (|| -> windows::core::Result<()> {
-        // SAFETY: COM is initialized on this thread; the interface remains local
-        // to this scope and is dropped before balancing initialization below.
-        let shell: IShellDispatch = unsafe { CoCreateInstance(&Shell, None, CLSCTX_INPROC_SERVER) }?;
-        // Explicit minimize, never the Win+D toggle that may restore windows.
-        // SAFETY: the live Shell interface is used on its creating COM apartment.
-        unsafe { shell.MinimizeAll() }
-    })();
-    if initialized.is_ok() {
-        // SAFETY: balance only this function's successful initialization.
-        unsafe { CoUninitialize() };
-    }
-    result.map_err(|e| InputError::Platform(format!("Show desktop: {e}")))
-}
-
 impl WinInput {
     fn take_hook(&self) -> Option<hook::HookHandle> {
         self.hook.lock().ok().and_then(|mut g| g.take())
@@ -544,9 +514,16 @@ impl InputBackend for WinInput {
         }
         let keys = match action {
             NativeShortcutAction::LockScreen => return self.lock_workstation(),
-            NativeShortcutAction::ShowDesktop => return show_desktop(),
+            // Compatibility with requests sent by earlier personal builds.
+            // Windows owns the desktop toggle state; every invocation sends Win+D.
+            NativeShortcutAction::ShowDesktop => vec![KeyCode::LEFT_GUI, KeyCode::keyboard(0x07)],
             NativeShortcutAction::Keys(keys) => keys.clone(),
         };
+        // Windows does not reliably accept an injected Win+L. Preserve its
+        // normal meaning using the public interactive-session lock operation.
+        if crate::shortcut::is_windows_lock(&keys) {
+            return self.lock_workstation();
+        }
         execute_isolated_shortcut(&keys)
     }
 

@@ -257,9 +257,10 @@ fn all_targets_execute_once_after_trigger_releases_without_changing_focus() {
     assert!(delivered.iter().any(|o| matches!(
         o,
         Output::ExecuteShortcut {
-            action: NativeShortcutAction::ShowDesktop,
+            action: NativeShortcutAction::Keys(keys),
             ..
         }
+        if *keys == vec![KeyCode::keyboard(0x44)]
     )));
     assert!(!delivered.iter().any(|o| matches!(
         o,
@@ -421,7 +422,10 @@ fn unchanged_settings_preserve_pending_but_disconnect_revokes_the_target_even_af
 #[test]
 fn overlapping_triggers_number_requests_in_release_order_so_both_execute() {
     let mut source = router(A, Os::Windows);
-    let mut lock = shortcut::defaults().remove(1);
+    let mut lock = binding();
+    lock.id = "second".into();
+    lock.name = "第二组".into();
+    lock.keys = vec!["Ctrl".into(), "Alt".into(), "Shift".into(), "K".into()];
     lock.enabled = true;
     source.set_scoped_shortcuts(vec![binding(), lock]);
     down(&mut source);
@@ -472,4 +476,29 @@ fn rule_validation_rejects_missing_custom_keys_duplicate_triggers_and_empty_sele
         macos: Vec::new(),
     };
     assert!(shortcut::validate(&[custom]).is_err());
+}
+
+#[test]
+fn desktop_example_sends_win_d_again_on_the_next_press_without_changing_focus() {
+    let mut source = router(A, Os::Windows);
+    let mut rule = binding();
+    rule.scope = ShortcutScope::Selected;
+    rule.devices = vec![B.to_hex()];
+    rule.include_self = false;
+    source.set_scoped_shortcuts(vec![rule]);
+    let mut target = router(B, Os::Windows);
+    let mut previous_id = 0;
+    for _ in 0..2 {
+        down(&mut source);
+        let request = requests(&up(&mut source)).remove(0);
+        assert!(request.id > previous_id);
+        previous_id = request.id;
+        assert_eq!(request.action, NativeShortcutAction::Keys(vec![KeyCode::LEFT_GUI, D]));
+        target.input_message(A, Message::Control(ControlMsg::ScopedShortcut(request)), 6);
+        assert!(target.drain_outputs().iter().any(|o| matches!(o,
+            Output::ExecuteShortcut { action: NativeShortcutAction::Keys(keys), .. }
+                if *keys == vec![KeyCode::LEFT_GUI, D])));
+        assert_eq!(source.holder, B);
+        assert_eq!(target.holder, B);
+    }
 }

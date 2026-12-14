@@ -6,10 +6,13 @@ import { StartupWindow } from './window/StartupPanel';
 import { App } from './App';
 import { agent, start, waitForStartup } from './api/store';
 import { setLanguage } from './i18n';
+const sharedShortcutsPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='shared-shortcuts';
 const settingsPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='settings';
 const preview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='screen-groups';
 const hotkeyPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='profile-hotkeys';
-if(hotkeyPreview) {
+if(sharedShortcutsPreview) {
+ void import('./settings/SharedShortcutsPreview').then(({SharedShortcutsPreview})=>createRoot(document.getElementById('root')!).render(<StrictMode><SharedShortcutsPreview/></StrictMode>));
+} else if(hotkeyPreview) {
  void import('./arrange/ProfileHotkeyPreview').then(({ProfileHotkeyPreview})=>createRoot(document.getElementById('root')!).render(<StrictMode><ProfileHotkeyPreview/></StrictMode>));
 } else if(settingsPreview) {
  void import('./settings/SettingsPreview').then(({SettingsPreview})=>createRoot(document.getElementById('root')!).render(<StrictMode><SettingsPreview/></StrictMode>));

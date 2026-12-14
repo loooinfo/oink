@@ -1459,7 +1459,7 @@ mod tests {
     fn scoped_shortcut_defaults_and_explicit_rules_survive_restart() {
         let dir = tempfile::tempdir().unwrap();
         let mut config = AgentConfig::load_from(dir.path()).unwrap();
-        assert_eq!(config.settings.scoped_shortcuts.len(), 2);
+        assert_eq!(config.settings.scoped_shortcuts.len(), 1);
         assert!(config.settings.scoped_shortcuts.iter().all(|rule| !rule.enabled));
         let mut rules = config.settings.scoped_shortcuts.clone();
         rules[0].enabled = true;
@@ -1477,7 +1477,7 @@ mod tests {
         let loaded = AgentConfig::load_from(dir.path()).unwrap();
         assert_eq!(loaded.settings.scoped_shortcuts, rules);
         rules[0].devices = vec![oink_foundation::DeviceId([3; 32]).to_hex()];
-        let mut custom = rules[1].clone();
+        let mut custom = rules[0].clone();
         custom.id = "custom-a".into();
         custom.keys = vec!["Ctrl".into(), "Shift".into(), "F6".into()];
         custom.action = oink_routing::shortcut::ShortcutAction::Custom {
@@ -1497,8 +1497,8 @@ mod tests {
             AgentConfig::load_from(dir.path()).unwrap().settings.scoped_shortcuts,
             rules
         );
-        rules.remove(2);
-        rules[2].action = oink_routing::shortcut::ShortcutAction::Custom {
+        rules.remove(1);
+        rules[1].action = oink_routing::shortcut::ShortcutAction::Custom {
             windows: vec!["Ctrl".into(), "X".into()],
             macos: Vec::new(),
         };

@@ -31,7 +31,8 @@ it('persists the shared shortcut receiving switch immediately and keeps unsaved 
   try {
     const {container} = render(view('win'));
     const panel = container.querySelector<HTMLElement>('[data-item="scopedShortcuts"]')!;
-    fireEvent.click(within(panel).getByRole('button', {name:/按作用范围执行快捷动作/}));
+    expect(panel.closest('[data-section]')?.getAttribute('data-section')).toBe('sharedShortcuts');
+    expect(within(panel).queryByRole('button', {name:/按作用范围执行快捷动作/})).toBeNull();
     const receive = within(panel).getByRole('switch', {name:'接受其他设备共享快捷动作'}) as HTMLInputElement;
     expect(receive.checked).toBe(true);
     fireEvent.change(within(panel).getByRole('combobox', {name:'显示桌面 作用范围'}), {target:{value:'current'}});

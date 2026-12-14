@@ -530,7 +530,9 @@ fn scoped_shortcut_api_persists_local_rules_and_rejects_conflicts_atomically() {
     assert_eq!(remote.input_settings().unwrap().scoped_shortcuts, rules);
     assert!(!remote.input_settings().unwrap().accept_scoped_shortcuts);
     let mut duplicate = rules.clone();
-    duplicate[1].keys = rules[0].keys.clone();
+    let mut second = rules[0].clone();
+    second.id = "second".into();
+    duplicate.push(second);
     assert!(
         remote
             .set_input_settings(serde_json::from_value(json!({"scoped_shortcuts":duplicate})).unwrap())

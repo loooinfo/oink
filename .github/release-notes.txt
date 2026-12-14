@@ -1,38 +1,38 @@
-0.3.8 修复构建 2（308002）/ Personal fork revision 2
+0.3.8 自定义映射构建 3（308003）/ Custom mappings revision 3
 
-版本保持上游 0.3.7 + 0.0.1 = 0.3.8；此次构建号为 308002，标签为 v0.3.8-r2。
-Version stays 0.3.8; this revision uses build 308002 and tag v0.3.8-r2.
+版本保持上游 0.3.7 + 0.0.1 = 0.3.8；构建号 308003，标签 v0.3.8-r3。
+Version remains 0.3.8; build 308003, tag v0.3.8-r3.
 
 ### 简体中文
 
-- **[修复]** 0.3.8 快捷动作只能在本机执行：补齐实际连接能力声明，使同组支持设备接收并执行动作。所有参与设备必须安装此次 0.3.8 修复构建 308002，并重新建立连接。
-- **[新增]** “接受其他设备共享快捷动作”开关，默认开启，各设备独立设置，修改后立即保存，重启保留。关闭会拒绝远端动作并撤销排队中的远端请求；本机动作和向其他设备发送动作仍可使用。
-- **[修订]** 显示桌面、锁定屏幕和自定义动作使用独立卡片标题栏，启用开关移到标题旁，背景和边框明确区分配置层级。
-- **[修订]** 修改接收开关保留未保存规则，失败可重试；补充应用能力、路由、API、持久化和设置页回归。
-- 本次提供 Windows x64 未签名 MSI；保留上游自动更新关闭和手动升级方式。macOS 原生检查用于验证实现，本次不含 macOS 安装包。
+- 全部共享快捷动作改为自定义映射，最多 5 组。每组可命名、编辑、删除，并独立设置本机触发键、Windows/macOS 执行键和作用范围。
+- 默认只提供一个关闭的“显示桌面”示例，可以自由修改或删除。Windows 执行 Win+D，下一次触发恢复窗口；macOS 示例 F11 可按系统实际配置修改。
+- “共享快捷键”移到独立设置章节，使用主题配色、编号折叠卡片、触发到执行的双栏配置、保存和撤销操作。接收开关保持默认开启，各设备独立保存。
+- 旧显示桌面、锁屏规则转成可编辑组合键，保留组名、启用状态、触发键和目标。超过 5 组的旧配置保留，需手动减少后保存。执行 Win+L 使用 Windows 原生锁屏 API。
+- 提供 Windows x64 未签名 MSI 和匹配源码。上游自动更新继续关闭，手动直接升级即可。构建、依赖、日志和暂存仅放 /tmp。
 
 ### English
 
-- **[Fixed]** Shortcut actions only ran locally in 0.3.8 because their capability was omitted from the actual connection profile. Declare it so supported group devices receive and execute actions. Install this 0.3.8 revision (build 308002) on every participating device and reconnect.
-- **[Added]** “Accept shared shortcut actions from other devices”, enabled by default and saved immediately on each device. Disabling it rejects remote actions and revokes queued remote requests; local actions and outgoing requests remain available. The setting survives restart.
-- **[Revised]** Dedicated action card headers separate action names and enable switches from trigger/scope fields with theme backgrounds and borders.
-- **[Revised]** Preserve unsaved rules across receiving changes and show failed saves for retry; add application-profile, routing, API, persistence, and settings regressions.
-- Unsigned Windows x64 MSI. Upstream automatic updates remain disabled; upgrades are manual. Native macOS checks cover the implementation, but no macOS installer is included.
+- All shared shortcut actions become fully customizable named mappings, up to five groups. Edit, delete, enable and configure local triggers, separate Windows/macOS execution keys and target scope for every mapping.
+- Keep one disabled, editable and removable Show Desktop example. Windows executes Win+D and toggles windows back on the next trigger; customize the macOS F11 example to match system settings.
+- Dedicated Shared Shortcuts settings section with themed controls, numbered collapsible cards, trigger-to-execution panels and save/undo actions. Receiving remains enabled by default and saved on each device.
+- Convert legacy Show Desktop/Lock Screen presets to editable chords, retaining identity, triggers and targets. Preserve legacy configurations above five mappings until manually reduced. Use the native Windows API for Win+L execution.
+- Unsigned Windows x64 MSI with matching source. Upstream automatic updates remain disabled; upgrade directly and manually. Build staging, dependencies and logs stay under /tmp.
 
 ## 下载与测试 / Download and test
 
-1. 在每台参与设备退出 Oink，安装 `Oink-0.3.8-windows-x64.msi`，启动后确认版本均为 0.3.8，且使用此次修复构建 308002。重新连接设备，确认普通键鼠共享正常。
-2. 在接收设备打开 设置 → 快捷键 → 按作用范围执行快捷动作，确认“接受其他设备共享快捷动作”开启。接收设备无需配置相同规则。
-3. 在物理键盘所在设备启用“显示桌面”，选择“全部可用设备”，开启“包含本机”，点击“保存快捷动作”。打开两端窗口后按 Ctrl + Alt + Shift + D，再松开全部按键；两端都应显示桌面，指针位置保持不变。
-4. 测试“指针所在设备”“指定设备”和“包含本机”开关。关闭某台设备的接收开关后，它应不再响应其他设备的动作；重新开启恢复接收，重启确认开关保留。
-5. 添加 Windows 自定义执行键（例如 Ctrl + Shift + Esc），录制另一组触发键并保存，确认两端各自执行。最后再测试锁屏预设 Ctrl + Alt + Shift + K。
-6. MSI 未签名，系统可能显示未知发布者。匹配源码为 `Oink-0.3.8-personal-source.zip`，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对附件、版本和源码提交。
+1. 每台参与的 Windows 设备退出 Oink，直接安装本页 MSI 并启动，确认 0.3.8 / 构建 308003，重新连接设备。接收设备在 设置 → 共享快捷键 中保持“接受其他设备共享快捷动作”开启，无需创建同名规则。
+2. 在物理键盘所在设备打开 设置 → 共享快捷键，启用“显示桌面”示例，保持“全部可用设备”和“包含本机”，点击“保存映射”。升级用户原有规则会保留，也可以自行改成 Win+D。
+3. 两端打开窗口，按 Ctrl + Alt + Shift + D 并全部松键，应同时显示桌面。再次触发同一快捷键，两端应恢复窗口，指针位置保持不变。
+4. 添加自定义组，例如用 Ctrl + Alt + Shift + T 触发 Windows Ctrl + Shift + Esc，改组名并保存。确认对应设备打开任务管理器。继续添加到 5 组，第 6 组应无法新增；删除一组后可再次新增。重启检查组名、执行键和范围保留。
+5. 测试“指针所在设备”“指定设备”“包含本机”，以及接收开关关闭/开启。最后可自行添加 Windows Win+L 锁屏映射。
+6. 本轮自动化及交叉编译、MSI 内容验证记录在 BUILD_INFO.json。Linux→MSVC 交叉构建和 Wine 打包不代表原生 Windows/macOS 或多机桌面测试已通过，请按上述步骤实测。
 
-Install the MSI on every participating Windows device, restart Oink and reconnect. Enable receiving on targets; configure and save rules on the device with the physical keyboard. Start with Show Desktop, all devices, and local inclusion. Release all trigger keys before expecting execution. Test receiving off/on, restart persistence, selected/current scopes, custom chords, then Lock Screen. Real multi-device behavior still requires this manual test.
+Install on every participating Windows device, restart and reconnect. Configure mappings on the physical-keyboard device and leave receiving enabled on targets. Trigger Show Desktop twice, releasing all keys after each trigger; check custom mappings, five-group limit, deletion, restart persistence, scope and receiving controls. Native multi-device behavior requires manual verification.
 
-发行页 / Releases: https://github.com/loooinfo/oink/releases
-功能说明与实机步骤 / Feature and manual checks: https://github.com/loooinfo/oink/blob/v0.3.8-r2/docs/scoped-shortcuts.md
-审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.8-r2/docs/scoped-shortcuts-audit.md
+发行页 / Release: https://github.com/loooinfo/oink/releases/tag/v0.3.8-r3
+功能说明 / Guide: https://github.com/loooinfo/oink/blob/v0.3.8-r3/docs/scoped-shortcuts.md
+审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.8-r3/docs/scoped-shortcuts-audit.md
 
-保留 Oink 原项目署名与 GPL-3.0-only 及附加条款。此为修改后的个人测试版本，不是上游官方发行版。
-Original Oink attribution, GPL-3.0-only and additional terms are retained. This is a modified personal test build, not an official upstream release.
+保留原作者署名、GPL-3.0-only 及附加条款。此为个人修改测试版本。
+Original attribution, GPL-3.0-only and additional terms are retained. This is a modified personal test release.

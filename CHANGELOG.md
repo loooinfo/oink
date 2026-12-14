@@ -2,6 +2,22 @@
 
 Personal fork release notes, newest first, in English and Simplified Chinese. Upstream: [oinkvm/oink](https://github.com/oinkvm/oink). This is a modified personal build, not an official upstream release.
 
+## 0.3.8 — 自定义映射构建 3 / Custom mappings revision 3 (2026-12-14)
+
+### English
+
+- **[Revised]** All shared shortcut actions are customizable named mappings, up to five groups. Edit, remove, enable and configure trigger/execution keys and target scope for every mapping. Keep one disabled, editable Show Desktop example; Windows Win+D toggles back to the previous windows on the next trigger.
+- **[Revised]** Move Shared Shortcuts into its own settings section, with themed receiving controls, collapsible numbered cards, trigger-to-execution panels and save/undo actions.
+- **[Compatibility]** Convert saved Show Desktop and Lock Screen presets to editable Windows/macOS chords while retaining names, triggers and targets. Preserve configurations above the new limit until the user reduces them. Win+L execution uses the native Windows lock API.
+- Version stays **0.3.8**, build **308003**, tag `v0.3.8-r3`. Build dependencies, logs and staging stay under `/tmp`; native multi-device execution still needs manual testing.
+
+### 简体中文
+
+- **[修订]** 全部共享快捷动作改为可命名的自定义映射，最多 5 组；每组均可编辑、删除、启用，并设置触发键、执行键和作用范围。默认只保留一个关闭的、可编辑的“显示桌面”示例；Windows 执行 Win+D，下一次触发恢复窗口。
+- **[修订]** “共享快捷键”使用独立设置章节，接收开关、编号折叠卡片、触发到执行的双栏配置和保存/撤销栏均适配原有主题。
+- **[兼容]** 旧显示桌面、锁屏规则转换为可编辑的 Windows/macOS 组合键，保留组名、触发与目标；超过 5 组的旧配置保留，待用户自行减少。执行 Win+L 使用 Windows 原生锁屏 API。
+- 版本保持 **0.3.8**，构建 **308003**，标签 `v0.3.8-r3`。依赖、日志和打包暂存仅在 `/tmp`；多机实际效果仍需用户测试。
+
 ## 0.3.8 — 修复构建 2 / Revision 2 (2026-12-14)
 
 ### English

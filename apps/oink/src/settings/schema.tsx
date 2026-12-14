@@ -3,7 +3,7 @@ import { Icon } from 'oink-ui';
 import type { ReactNode } from 'react';
 import type { Platform } from '../window/DesktopWindow';
 import { SHORTCUTS } from './Shortcuts';
-export type SectionId = 'general' | 'appearance' | 'layout' | 'input' | 'clipboard' | 'audio' | 'shortcuts' | 'tools' | 'permissions' | 'diagnostics';
+export type SectionId = 'general' | 'appearance' | 'layout' | 'input' | 'clipboard' | 'audio' | 'shortcuts' | 'sharedShortcuts' | 'tools' | 'permissions' | 'diagnostics';
 type Text = string | ((p: Platform) => string);
 export interface ItemMeta {
     id: string;
@@ -22,8 +22,8 @@ export interface SectionMeta {
 }
 const scopedShortcutItem: ItemMeta = {
     id:'scopedShortcuts',
-    get label() {return tr('按作用范围执行快捷动作');},
-    get desc() {return tr('显示桌面、锁定屏幕，或在多台设备上执行自定义快捷键');},
+    get label() {return tr('共享快捷键');},
+    get desc() {return tr('把本机快捷键映射为设备组执行的快捷键，最多 5 组，可自行命名。');},
     get keywords() {return tr('快捷键 热键 显示桌面 锁定屏幕 全部设备 指定设备 自定义');},
 };
 export const text = (t: Text | undefined, p: Platform) => (typeof t === 'function' ? t(p) : t ?? '');
@@ -238,7 +238,12 @@ export const SECTIONS: SectionMeta[] = [
             return tr('快捷键');
         },
         icon: <Icon name="command"/>,
-        items: [...SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } })),scopedShortcutItem],
+        items: [...SHORTCUTS.map((s) => ({ id: `sc-${s.id}`, get label() { return s.label; }, get desc() { return s.desc; }, get keywords() { return `${tr('快捷键 热键')} ${s.keywords}`; } }))],
+    },
+    {
+        id: 'sharedShortcuts', get title() { return tr('共享快捷键'); },
+        icon: <Icon><rect x="2" y="3" width="11" height="8" rx="2"/><path d="M6 14h11m-3-3 3 3-3 3"/></Icon>,
+        items: [scopedShortcutItem],
     },
     {
         id: 'tools', get title() { return tr('工具'); }, icon: <Icon name="settings"/>,
@@ -323,7 +328,7 @@ export const SECTIONS: SectionMeta[] = [
     },
 ];
 export const sectionsFor = (p: Platform, shortcuts = SHORTCUTS): SectionMeta[] => SECTIONS.filter((s) => !s.only || s.only === p)
-    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? [...shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`})),scopedShortcutItem] : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
+    .map((s) => ({ ...s, items: (s.id === 'shortcuts' ? [...shortcuts.filter(row=>!row.only || row.only===p).map(row=>({id:`sc-${row.id}`,label:row.label,desc:row.desc,keywords:`${tr('快捷键 热键')} ${row.keywords}`}))] : s.items).filter((i: ItemMeta) => !i.only || i.only === p) }));
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 export function searchSections(p: Platform, query: string, shortcuts = SHORTCUTS): Map<SectionId, Set<string> | 'all'> {
     const q = norm(query);
