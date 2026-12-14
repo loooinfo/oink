@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/loooinfo/oink/releases"><img src="https://img.shields.io/github/v/release/loooinfo/oink?include_prereleases&amp;label=release&amp;color=2563eb" alt="Personal test release"></a>
+  <a href="https://github.com/loooinfo/oink/releases/latest"><img src="https://img.shields.io/github/v/release/loooinfo/oink?label=release&amp;color=2563eb" alt="Personal fork release"></a>
   <a href="https://github.com/loooinfo/oink/tree/main"><img src="https://img.shields.io/badge/branch-main-16a34a" alt="Default branch: main"></a>
   <img src="https://img.shields.io/badge/updates-manual-64748b" alt="Manual updates">
 </p>
@@ -32,9 +32,9 @@
 
 ## 关于本仓库 · About
 
-本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含自用功能和修复，发布包为个人修改测试版。
+本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含下述共享快捷键功能，当前正式版为 **0.3.8**。
 
-This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch contains the additions and fixes below. Packages are modified personal test releases.
+This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch includes shared shortcuts, described below. The current stable fork release is **0.3.8**.
 
 > **对比基准 / Comparison base:** 上游提交 [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**。<br>
 > Upstream commit `3e663a6`, stable version **0.3.7**.
@@ -42,9 +42,13 @@ This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loo
 > **差异核对 / Reviewed:** 2026-12-14。以下列出相对该上游基准的新增与修订。<br>
 > Additions and fixes relative to this upstream base are listed below.
 
-## ✨ 新增功能 · Added
+## ✨ 共享快捷键 · Shared shortcuts
 
-- **共享快捷键 · Shared shortcuts**<br>
+把本机的一个快捷键映射为多台设备各自执行的组合键，无需移动指针或切换控制设备。功能位于 **设置 → 共享快捷键**，可用于显示桌面、切换窗口或应用自身的快捷操作。
+
+Map one local trigger to keyboard shortcuts executed on selected computers, without moving the pointer or changing the controlled device. Open **Settings → Shared Shortcuts** to configure desktop, window or application shortcuts.
+
+- **自定义映射 · Custom mappings**<br>
   最多 5 组可命名的自定义映射，分别设置本机触发键与 Windows / macOS 执行键。作用范围可选指针所在设备、全部可用设备或指定设备，并可选择包含本机。松开触发键后，各目标设备执行一次。<br>
   Up to five named mappings with separate local triggers and Windows / macOS execution chords. Target the pointer's device, all available devices or selected devices, with optional local inclusion. Each target executes once after the trigger is released.
 
@@ -52,37 +56,31 @@ This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loo
   默认只提供一组关闭的示例：Ctrl+Alt+Shift+D → Windows Win+D / macOS F11。可以修改、改名或删除；Windows 再次触发恢复窗口。macOS 执行键可按系统实际配置调整。<br>
   One disabled example: Ctrl+Alt+Shift+D → Windows Win+D / macOS F11. Edit, rename or delete it like any other mapping. Trigger again to restore Windows windows; adapt the macOS chord to the system's settings.
 
-- **独立设置与接收开关 · Dedicated settings and receiving control**<br>
+- **接收开关与设置界面 · Receiving control and settings**<br>
   “设置 → 共享快捷键”使用浅色 / 深色主题、编号折叠卡片和触发到执行的配置布局。“接受其他设备共享快捷动作”默认开启，每台设备独立保存。<br>
   Settings → Shared Shortcuts uses light / dark themes, numbered collapsible cards and trigger-to-execution panels. Receiving shared shortcut actions is enabled by default and saved separately on each device.
-
-## 🔧 修订内容 · Revised
 
 - **原生快捷键录制 · Native shortcut recording**<br>
   录制触发键和设备组执行键时，在原生输入入口拦截按键，避免 Win+D、Alt+Tab 或已启用的 Oink 快捷键抢先执行。取消、超时和松键后正确恢复；旧录制请求不能取消新的录制。<br>
   Capture trigger and execution chords at the native input entry point so Win+D, Alt+Tab and enabled Oink shortcuts can be recorded. Restore normal input after cancellation, timeout and key release; stale requests cannot cancel a newer recorder.
 
-- **跨设备执行与配置保留 · Remote execution and configuration preservation**<br>
-  补齐实际连接中的功能协商，修复仅本机执行；保留未保存的编辑，修复规则和目标列表保存时的重复、删除恢复问题。旧显示桌面 / 锁屏规则转成可编辑组合键，并保留原配置。<br>
-  Fix the actual capability handshake so supported peers execute shared actions. Preserve unsaved edits and prevent duplicate rules, duplicate targets and deleted rules reappearing. Convert legacy Show Desktop / Lock Screen rules to editable chords while preserving their settings.
+- **配置保留与兼容 · Configuration and compatibility**<br>
+  保存并重启后保留名称、快捷键、目标与开关；修改接收开关保留尚未保存的映射编辑。旧显示桌面 / 锁屏规则自动转成可编辑组合键。参与设备需使用支持共享快捷键的版本并重新连接。<br>
+  Keep names, chords, targets and switches after saving and restarting. Changing the receiving switch preserves unsaved mapping edits. Convert legacy Show Desktop / Lock Screen rules to editable chords. Participating devices need a supporting version and a fresh connection.
 
-- **执行与录制状态保护 · Execution and recording state**<br>
-  校验连接实例与重复请求；关闭接收时撤销排队的远端动作。执行组合键不改写其他来源按住的键；目标键盘仍忙时短暂等待后跳过。录制启动失败或确认超时后清理捕获状态。详情见[审计报告](docs/scoped-shortcuts-audit.md)。<br>
-  Validate connection instances and duplicate requests, and revoke queued remote actions when receiving is disabled. Preserve keys held by other sources and skip execution if the target remains busy. Clean up recording after failed or timed-out admission. See the [audit report](docs/scoped-shortcuts-audit.md).
-
-- **手动更新 · Manual updates**<br>
-  自用源码和发布包关闭上游自动更新，下载入口统一指向本仓库 Releases。<br>
-  Upstream automatic updates are disabled in personal source builds and packages. Downloads point to this fork's Releases.
+- **执行行为 · Execution behavior**<br>
+  触发键松开后执行一次；长按不重复，断线重连不补执行旧动作。关闭接收时取消排队的远端动作；目标键盘仍忙时跳过，避免干扰正在进行的输入。详情见[使用说明](docs/scoped-shortcuts.md)。<br>
+  Execute once after releasing the trigger. Holding it does not repeat the action, and reconnecting does not replay old requests. Disabling receiving cancels queued remote actions; busy target keyboards skip execution to preserve ongoing input. See the [guide](docs/scoped-shortcuts.md).
 
 ## 下载与更新 · Downloads & updates
 
-**Windows x64 安装版：** 从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 选择最新测试修订，下载 `Oink-0.3.8-windows-x64.msi`。每台参与设备退出 Oink 后直接运行 MSI 升级，启动并重新连接。在键盘所在设备配置映射，接收端保持接收开关开启即可。
+**Windows x64 正式版：** 下载 [0.3.8 安装包](https://github.com/loooinfo/oink/releases/download/v0.3.8/Oink-0.3.8-windows-x64.msi)。每台参与设备退出 Oink 后直接运行 MSI 升级，启动并重新连接。在键盘所在设备配置映射，接收端保持接收开关开启即可。
 
-**Windows x64 installer:** Select the newest test revision in [this fork's Releases](https://github.com/loooinfo/oink/releases), download `Oink-0.3.8-windows-x64.msi`, quit Oink and run the installer on each participating device. Restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
+**Windows x64 stable installer:** Download the [0.3.8 installer](https://github.com/loooinfo/oink/releases/download/v0.3.8/Oink-0.3.8-windows-x64.msi), quit Oink and run it on each participating device. Restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
 
-本分支版本固定为 **上游正式版 + `0.0.1`**。当前为 **0.3.7 → 0.3.8**；后续修复继续使用 0.3.8，通过构建号和 `-rN` 标签区分。本轮为 **构建 308004 / `v0.3.8-r4`**，后续更新请手动下载。
+本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.7 → 0.3.8**，构建 **308004**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
 
-The fork version is **upstream stable + `0.0.1`**: currently **0.3.7 → 0.3.8**. Further fixes keep 0.3.8 and increment the build number and `-rN` tag. This revision is **build 308004 / `v0.3.8-r4`**. Download updates manually.
+The fork version is **upstream stable + `0.0.1`**: currently **0.3.7 → 0.3.8**, build **308004**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
 
 当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行不提供 macOS 安装包。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
 

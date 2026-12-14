@@ -1,37 +1,40 @@
-0.3.8 原生录制修复构建 4（308004）/ Native recording revision 4
+## 0.3.8 · 共享快捷键 / Shared shortcuts
 
-版本保持上游 0.3.7 + 0.0.1 = 0.3.8；构建 308004，标签 v0.3.8-r4。
-Version remains 0.3.8; build 308004, tag v0.3.8-r4.
+基于上游 0.3.7 的个人修改正式版，构建 308004。
+Stable personal fork release based on upstream 0.3.7, build 308004.
 
 ### 简体中文
 
-- 修复自定义快捷键录制：设置“设备组执行快捷键”或触发键时，Win+D、Alt+Tab 和已有 Oink 快捷键由原生输入入口捕获，避免先执行命令而无法录入。
-- 审计并修复录制确认超时、不可用捕获、迟到取消、吞键与松键归属、原生丢失松键补报，以及已按住 Alt/Win 的菜单激活。普通快捷键录制器保留原行为。
-- README 参考 loooinfo/finallyshell，改为居中图标、复刻标识、双语新增/修订说明和下载导航，保留上游署名与许可证。
-- 更新开发依赖 ws 8.23.2，修复已知内存耗尽漏洞。公开版本仍为 0.3.8；全部自定义映射、5 组上限和默认关闭的显示桌面示例保持可用。
-- Windows x64 未签名 MSI、匹配源码及 SHA-256 校验文件。上游自动更新关闭，请直接手动覆盖升级。构建与临时文件仅放 /tmp。
+- 把一个本机快捷键映射为多台设备各自执行的组合键，最多 5 组，可命名、编辑和删除。分别设置 Windows/macOS 执行键，目标可选指针所在设备、全部可用设备或指定设备，并选择是否包含本机。
+- 默认提供一个关闭的“显示桌面”示例；Windows 执行 Win+D，再次触发恢复窗口。示例可以改成任意其他快捷操作。
+- 在独立的“设置 → 共享快捷键”中配置；“接受其他设备共享快捷动作”默认开启，每台设备独立保存。
+- 修复录制已有快捷键时命令抢先执行的问题，支持录入 Win+D、Alt+Tab 等组合键；同时修复跨设备执行和配置保存问题。
+- 触发键松开后执行一次，长按不重复，断线重连不补执行旧动作；目标键盘忙时跳过，避免影响正在进行的输入。
 
 ### English
 
-- Record shared shortcut triggers and execution chords in the native input owner so Win+D, Alt+Tab and existing Oink hotkeys do not execute before recording.
-- Audit fixes cover admission timeouts, unavailable capture, stale cancellation, release ownership, backend-attested lost releases and Alt/Win menu activation. Preserve the ordinary recorder's behavior.
-- Redesign README following loooinfo/finallyshell, with a centered icon, personal-fork identity, bilingual features and download navigation. Retain upstream attribution and licenses.
-- Update development dependency ws to 8.23.2. Public version stays 0.3.8, with five fully customizable mappings and a disabled Show Desktop example.
-- Unsigned Windows x64 MSI, matching source and SHA-256 checksums. Automatic upstream updates remain disabled; upgrade directly and manually. Build staging stays under /tmp.
+- Map one local trigger to shortcuts executed on multiple computers. Create up to five named, editable mappings with separate Windows/macOS execution chords. Target the pointer's device, all available devices or selected devices, with optional local inclusion.
+- A disabled Show Desktop example sends Win+D on Windows; trigger again to restore windows. Edit the example into any other shortcut action.
+- Configure mappings in Settings → Shared Shortcuts. Receiving actions from other devices is enabled by default and saved independently per device.
+- Record existing shortcuts, including Win+D and Alt+Tab, without executing them first. Fix remote execution and configuration persistence.
+- Execute once after trigger release. Holding the trigger does not repeat it, reconnecting does not replay it, and busy target keyboards skip execution to preserve ongoing input.
 
-## 下载与测试 / Download and test
+## 下载与升级 / Download & upgrade
 
-1. 每台参与的 Windows 设备退出 Oink，直接安装本页 MSI，再启动并重新连接；确认 0.3.8 / 构建 308004。接收设备保持“接受其他设备共享快捷动作”开启。
-2. 在 设置 → 共享快捷键 点击 Windows 执行键录制 Win+D、Alt+Tab 和已有 Oink 快捷键；按下时应只更新录入内容，不能切换桌面、窗口或执行已有命令。
-3. 分别测试取消、失焦、关闭设置和不同松键顺序；全部松开后核对普通快捷键恢复正常。录制 Alt+Tab、Alt+Escape 和 macOS F11；无修饰键的 Escape/Tab 取消，Backspace 清空。
-4. 保存映射后重启检查保留；启用显示桌面示例，按下并松开 Ctrl+Alt+Shift+D，两端显示桌面；再触发恢复窗口。检查自定义组、范围、接收开关及 5 组上限。
-5. 自动化与交叉检查、MSI 验证记录见 BUILD_INFO.json。Linux→MSVC 和 Wine 打包不代表原生 Windows/macOS 或多机桌面实测，请按上述步骤验证。
+下载 Oink-0.3.8-windows-x64.msi。每台参与的 Windows 设备退出 Oink 后直接安装升级，再启动并重新连接。键盘所在设备配置映射，接收端保持接收开关开启。
 
-Quit Oink, install directly, restart and reconnect every participating Windows device. Record Win+D, Alt+Tab and existing shortcuts without execution, test cancellation and release order, then save/restart and test shared actions. Native desktop and multi-device behavior require manual testing.
+Download Oink-0.3.8-windows-x64.msi. Quit Oink on each participating Windows device, install directly to upgrade, then restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
 
-发行页 / Release: https://github.com/loooinfo/oink/releases/tag/v0.3.8-r4
-功能说明 / Guide: https://github.com/loooinfo/oink/blob/v0.3.8-r4/docs/scoped-shortcuts.md
-审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.8-r4/docs/scoped-shortcuts-audit.md
+自用版关闭上游自动更新，后续从本仓库 Releases 手动下载安装包。当前提供未签名 Windows x64 MSI、与安装包对应的源码和校验文件，不包含 macOS 安装包。
 
-保留原作者署名、GPL-3.0-only 及附加条款。此为个人修改测试版本。
-Original attribution, GPL-3.0-only and additional terms are retained. This is a modified personal test release.
+Upstream automatic updates are disabled in this fork. Download future updates manually from this repository's Releases. Assets include an unsigned Windows x64 MSI, matching source and checksums; no macOS installer is included.
+
+前端 1,603 项、路由 481 项测试通过，安装包内容与附件校验通过，用户反馈基础测试通过。详细验证范围见 BUILD_INFO.json；原生 macOS 与更广泛的多机场景仍需实测。
+
+1,603 frontend tests and 481 routing tests passed, with installer content and asset checks verified. The user reported basic testing passed. See BUILD_INFO.json for the validation scope; native macOS and broader multi-device scenarios still need testing.
+
+使用说明 / Guide: https://github.com/loooinfo/oink/blob/main/docs/scoped-shortcuts.md
+更新记录 / Changelog: https://github.com/loooinfo/oink/blob/main/CHANGELOG.md
+
+保留原作者署名、GPL-3.0-only 及附加条款。
+Original attribution, GPL-3.0-only and additional terms are retained.

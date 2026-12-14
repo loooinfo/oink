@@ -1,9 +1,9 @@
 {
   "severity": "normal",
   "notes": {
-    "zh-Hans": "修复自定义共享快捷键录制：Win+D、Alt+Tab 和已有 Oink 快捷键可由原生捕获录入，不再抢先执行。审计修复超时、松键和捕获状态问题，更新开发依赖。README 参考个人 finallyshell 复刻风格重写。版本保持 0.3.8，构建 308004；从 loooinfo/oink Releases 手动直接升级。",
-    "en": "Fix native shared shortcut recording for Win+D, Alt+Tab and existing Oink bindings. Audit fixes cover admission timeouts, release ownership and capture availability; update the development dependency. Redesign README following the personal finallyshell fork. Version stays 0.3.8, build 308004; upgrade manually from loooinfo/oink Releases.",
-    "ja": "Win+D、Alt+Tab、既存 Oink ショートカットの録音をネイティブ入力で修正。タイムアウト、キー解放、捕捉状態を監査・修正し、開発依存を更新。README を個人 finallyshell フォークの構成に変更。0.3.8 build 308004 を手動で更新してください。",
-    "ko": "Win+D, Alt+Tab 및 기존 Oink 단축키를 네이티브 입력으로 기록하도록 수정했습니다. 시간 초과, 키 해제 및 캡처 상태를 검토하고 수정했으며 개발 의존성을 업데이트했습니다. 개인 finallyshell 포크의 구성으로 README를 변경했습니다. 0.3.8 build 308004를 수동으로 업데이트하세요."
+    "zh-Hans": "0.3.8 正式版：新增共享快捷键，最多 5 组可命名的自定义映射，支持设备范围、Windows/macOS 执行键和独立接收开关。提供可编辑的显示桌面示例，修复已有快捷键录入和配置保存问题。构建 308004，从 loooinfo/oink Releases 手动安装升级。",
+    "en": "0.3.8 stable: shared shortcuts with up to five named mappings, device scopes, Windows/macOS execution chords and independent receiving controls. Includes an editable Show Desktop example and fixes recording existing shortcuts and configuration persistence. Build 308004; install manually from loooinfo/oink Releases.",
+    "ja": "0.3.8 正式版：最大 5 組の名前付き共有ショートカット、対象デバイス、Windows/macOS 実行キーと受信スイッチ。編集可能なデスクトップ表示の例を提供し、既存キーの記録と設定保存を修正。ビルド 308004 を loooinfo/oink Releases から手動で更新してください。",
+    "ko": "0.3.8 정식: 최대 5개 이름 있는 공유 단축키 매핑, 대상 기기, Windows/macOS 실행 키와 수신 스위치. 편집 가능한 바탕 화면 예제를 제공하고 기존 단축키 기록 및 설정 저장을 수정했습니다. 빌드 308004를 loooinfo/oink Releases에서 수동으로 설치하세요."
   }
 }

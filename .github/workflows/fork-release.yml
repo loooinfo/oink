@@ -1,12 +1,17 @@
-name: Personal fork test release
+name: Personal fork release
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to build (for example v0.3.8-r2)
+        description: Existing version tag to build (for example v0.3.8)
         required: true
+        type: string
+      sequence:
+        description: Build sequence (0.3.8 uses 4)
+        required: true
+        default: '4'
         type: string
 permissions:
   contents: read
@@ -61,9 +66,10 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '4' }}
         run: |
           npm install --global npm@11.11.0
-          python -c "import json, os, re; v=json.load(open('packaging/identity.json'))['version']; m=re.fullmatch('v'+re.escape(v)+r'(?:-r([1-9][0-9]*))?', os.environ['RELEASE_TAG']); assert m; n=int(m.group(1) or 1); assert n<=999; print('RELEASE_SEQUENCE='+str(n))" >> "$GITHUB_ENV"
+          python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['RELEASE_TAG']=='v'+v; n=int(os.environ['RELEASE_SEQUENCE_INPUT']); assert 1<=n<=999; print('RELEASE_SEQUENCE='+str(n))" >> "$GITHUB_ENV"
           if ! cargo about --version 2>/dev/null | grep -q '0.9.2$'; then cargo install cargo-about --version 0.9.2 --locked --features cli; fi
       - name: Frontend and release checks
         shell: bash
@@ -138,7 +144,7 @@ jobs:
         with:
           name: personal-release
           path: release
-      - name: Verify assets and publish personal test release
+      - name: Verify assets and publish personal release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
@@ -146,5 +152,5 @@ jobs:
         run: |
           cd release
           sha256sum --check SHA256SUMS
-          title=$(python3 -c "import json; v=json.load(open('BUILD_INFO.json')); print(v['version']+' 自用测试版 · build '+str(v['build']))")
-          gh release create "$RELEASE_TAG" ./* --verify-tag --prerelease --title "$title" --notes-file RELEASE_NOTES.md
+          title=$(python3 -c "import json; v=json.load(open('BUILD_INFO.json')); print(v['version']+' · 共享快捷键 / Shared shortcuts')")
+          gh release create "$RELEASE_TAG" ./* --verify-tag --latest --title "$title" --notes-file RELEASE_NOTES.md
