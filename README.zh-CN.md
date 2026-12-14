@@ -17,10 +17,12 @@ Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac �
 
 本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的**个人自用修改版**，由 [loooinfo](https://github.com/loooinfo) 维护。不是上游官方发行版，保留 Oink 原项目署名和许可证。
 
-上游比较基准：[`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**；本复刻测试版 **0.3.8**。差异核对日期：2026-12-12。
+上游比较基准：[`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**；本复刻测试版 **0.3.9**。差异核对日期：2026-12-14。
 
 - **[新增]** [按作用范围执行快捷动作](docs/scoped-shortcuts.md)：显示桌面、锁屏和按 Windows/macOS 分别配置的自定义组合键；支持指针所在设备、全部可用设备、指定设备及包含本机开关，预设默认关闭。
 - **[修订]** 修复快捷动作录制、草稿保留、许可回收和按键状态副作用，详见 [审计报告](docs/scoped-shortcuts-audit.md)。
+- **[0.3.9 修复]** 补齐实际连接的快捷动作能力声明，解决仅本机执行的问题；所有参与设备都需升级并重新连接。
+- **[0.3.9 新增]** 默认开启“接受其他设备共享快捷动作”，各设备独立保存；动作卡片标题栏与触发键、作用范围等配置区分层级。
 - **[修订]** 自用源码与发行包关闭上游自动更新，下载入口指向本复刻；采用手动升级。
 - **[新增]** Windows x64 测试发行流程、双语 [CHANGELOG](CHANGELOG.md)、匹配源码、SHA-256 校验和 `BUILD_INFO.json`。
 
@@ -30,7 +32,7 @@ Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac �
 
 从 [GitHub Releases](https://github.com/loooinfo/oink/releases) 下载安装包和对应的源码。
 
-下载 `Oink-0.3.8-windows-x64.msi`，退出现有 Oink 后运行安装程序；所有参与动作的 Windows 设备均安装此版。在设置 → 快捷键中启用需要的预设，再按[实机步骤](docs/scoped-shortcuts.md#实机验证)测试。升级以后请从本复刻重新下载安装包。发行附件中的源码 ZIP 与安装包来自同一提交，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对来源。
+下载 `Oink-0.3.9-windows-x64.msi`，退出现有 Oink 后运行安装程序；所有参与动作的 Windows 设备均安装此版。在设置 → 快捷键中启用需要的预设，再按[实机步骤](docs/scoped-shortcuts.md#实机验证)测试。升级以后请从本复刻重新下载安装包。发行附件中的源码 ZIP 与安装包来自同一提交，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对来源。
 
 支持的操作系统和版本：
 

@@ -1,38 +1,35 @@
-0.3.8 自用测试版 / Personal fork test release
-
-### English
-
-- **[Added]** Shortcut actions by scope: Show Desktop, Lock Screen, and custom Windows/macOS chords. Target the pointer's device, all available devices, or selected devices, with optional local inclusion. Presets default to off.
-- **[Added]** Execute once after releasing the trigger, without changing pointer focus. Optional capability negotiation skips older devices; Boot/input-instance checks and duplicate filtering reject stale requests.
-- **[Revised]** Protect recording from enabled actions, preserve unsaved edits across unrelated settings snapshots, retain existing Tab/Escape recorder behavior, and reclaim discarded native permits.
-- **[Revised]** Save target lists and new custom rules without duplicate entries; stable rule IDs keep identical custom chords separate and preserve the correct fields on edits/removal.
-- **[Revised]** Avoid releasing/restoring another owner's held keys. Busy target keyboards skip custom chords; Windows Show Desktop explicitly minimizes windows instead of toggling Win+D.
-- **[Revised]** Disable upstream automatic updates in personal source and release builds; download future installers manually from this fork.
-- **[Added]** Windows x64 test release with native checks, matching source, SHA-256 checksums, and build provenance. The MSI is unsigned; macOS installers are not included. Real multi-device desktop/lock behavior still needs user testing.
-- Upstream base: `3e663a654b328193cef072972d4f26e32846cd09` (stable 0.3.7). Version increased by `0.0.1` to 0.3.8.
+0.3.9 自用测试版 / Personal fork test release
 
 ### 简体中文
 
-- **[新增]** 支持按作用范围执行快捷动作：显示桌面、锁定屏幕和分别配置 Windows/macOS 的自定义组合键。范围包括指针所在设备、全部可用设备及指定设备，可选择包含本机；预设默认关闭。
-- **[新增]** 触发键全部松开后执行一次，保持指针焦点；独立能力协商跳过旧版本设备，Boot/输入实例校验和重复过滤阻止过期请求。
-- **[修订]** 录制时阻止已启用动作误触发，无关设置刷新保留未保存草稿，保留原录制器 Tab/Escape 取消行为，并回收已丢弃原生请求的许可。
-- **[修订]** 修复目标集合、新增自定义规则重复追加及多个相同执行键的自定义规则混合；修改、删除和重启后保留正确规则。
-- **[修订]** 不再释放/恢复其他输入来源按住的键；目标键盘忙时跳过自定义组合键。Windows 显示桌面改为明确最小化窗口，避免 Win+D 切换恢复窗口。
-- **[修订]** 自用源码及发布包关闭上游自动更新，未来从本复刻手动下载安装包升级。
-- **[新增]** Windows x64 测试发行流程，包含原生检查、匹配源码、SHA-256 校验和构建来源信息。MSI 未签名，本次不含 macOS 安装包；多机桌面/锁屏实际效果仍需用户测试。
-- 上游基准：`3e663a654b328193cef072972d4f26e32846cd09`（正式版 0.3.7），版本递增 `0.0.1` 为 0.3.8。
+- **[修复]** 0.3.8 快捷动作只能在本机执行：补齐实际连接能力声明，使同组支持设备接收并执行动作。所有参与设备必须升级到 0.3.9，并重新建立连接。
+- **[新增]** “接受其他设备共享快捷动作”开关，默认开启，各设备独立设置，修改后立即保存，重启保留。关闭会拒绝远端动作并撤销排队中的远端请求；本机动作和向其他设备发送动作仍可使用。
+- **[修订]** 显示桌面、锁定屏幕和自定义动作使用独立卡片标题栏，启用开关移到标题旁，背景和边框明确区分配置层级。
+- **[修订]** 修改接收开关保留未保存规则，失败可重试；补充应用能力、路由、API、持久化和设置页回归。
+- 本次提供 Windows x64 未签名 MSI；保留上游自动更新关闭和手动升级方式。macOS 原生检查用于验证实现，本次不含 macOS 安装包。
+
+### English
+
+- **[Fixed]** Shortcut actions only ran locally in 0.3.8 because their capability was omitted from the actual connection profile. Declare it so supported group devices receive and execute actions. Upgrade every participating device to 0.3.9 and reconnect.
+- **[Added]** “Accept shared shortcut actions from other devices”, enabled by default and saved immediately on each device. Disabling it rejects remote actions and revokes queued remote requests; local actions and outgoing requests remain available. The setting survives restart.
+- **[Revised]** Dedicated action card headers separate action names and enable switches from trigger/scope fields with theme backgrounds and borders.
+- **[Revised]** Preserve unsaved rules across receiving changes and show failed saves for retry; add application-profile, routing, API, persistence, and settings regressions.
+- Unsigned Windows x64 MSI. Upstream automatic updates remain disabled; upgrades are manual. Native macOS checks cover the implementation, but no macOS installer is included.
 
 ## 下载与测试 / Download and test
 
-- Windows x64: `Oink-0.3.8-windows-x64.msi`，Windows 10 1809 / Windows 11。退出当前 Oink 后安装，所有参与快捷动作的 Windows 机器都应安装此版。MSI 未签名，系统可能显示未知发布者。
-- 在设置 → 快捷键 → 按作用范围执行快捷动作中启用显示桌面或锁屏，预设默认关闭。三种范围、包含本机和自定义键均可配置。
-- 先测试显示桌面、范围及自定义键，再测试锁屏；动作在触发键松开后执行，各机器存在网络和调度时间差。目标键盘忙时自定义键会跳过，详情见日志。
-- 下载匹配源码 `Oink-0.3.8-personal-source.zip`，通过 `SHA256SUMS` 和 `BUILD_INFO.json` 核对安装包与源码。
-- 本复刻关闭上游自动更新，未来手动从 https://github.com/loooinfo/oink/releases 升级。
-- Windows x64 installer only. Enable presets in Settings → Shortcuts after installation. The MSI is unsigned. The source ZIP matches the build commit. Upgrades are manual from this fork.
+1. 在每台参与设备退出 Oink，安装 `Oink-0.3.9-windows-x64.msi`，启动后确认版本均为 0.3.9。重新连接设备，确认普通键鼠共享正常。
+2. 在接收设备打开 设置 → 快捷键 → 按作用范围执行快捷动作，确认“接受其他设备共享快捷动作”开启。接收设备无需配置相同规则。
+3. 在物理键盘所在设备启用“显示桌面”，选择“全部可用设备”，开启“包含本机”，点击“保存快捷动作”。打开两端窗口后按 Ctrl + Alt + Shift + D，再松开全部按键；两端都应显示桌面，指针位置保持不变。
+4. 测试“指针所在设备”“指定设备”和“包含本机”开关。关闭某台设备的接收开关后，它应不再响应其他设备的动作；重新开启恢复接收，重启确认开关保留。
+5. 添加 Windows 自定义执行键（例如 Ctrl + Shift + Esc），录制另一组触发键并保存，确认两端各自执行。最后再测试锁屏预设 Ctrl + Alt + Shift + K。
+6. MSI 未签名，系统可能显示未知发布者。匹配源码为 `Oink-0.3.9-personal-source.zip`，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对附件、版本和源码提交。
 
-功能说明与实机步骤 / Feature and manual checks: https://github.com/loooinfo/oink/blob/v0.3.8/docs/scoped-shortcuts.md
-审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.8/docs/scoped-shortcuts-audit.md
+Install the MSI on every participating Windows device, restart Oink and reconnect. Enable receiving on targets; configure and save rules on the device with the physical keyboard. Start with Show Desktop, all devices, and local inclusion. Release all trigger keys before expecting execution. Test receiving off/on, restart persistence, selected/current scopes, custom chords, then Lock Screen. Real multi-device behavior still requires this manual test.
+
+发行页 / Releases: https://github.com/loooinfo/oink/releases
+功能说明与实机步骤 / Feature and manual checks: https://github.com/loooinfo/oink/blob/v0.3.9/docs/scoped-shortcuts.md
+审计报告 / Audit: https://github.com/loooinfo/oink/blob/v0.3.9/docs/scoped-shortcuts-audit.md
 
 保留 Oink 原项目署名与 GPL-3.0-only 及附加条款。此为修改后的个人测试版本，不是上游官方发行版。
 Original Oink attribution, GPL-3.0-only and additional terms are retained. This is a modified personal test build, not an official upstream release.

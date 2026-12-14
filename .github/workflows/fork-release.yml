@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to build (for example v0.3.8)
+        description: Existing version tag to build (for example v0.3.9)
         required: true
         type: string
 permissions:
