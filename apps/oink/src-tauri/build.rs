@@ -5,9 +5,7 @@ fn main() {
     if target_os != "macos" && target_os != "windows" {
         return;
     }
-    #[cfg(any(target_os = "macos", windows))]
     if target_os == "windows" {
-        #[cfg(windows)]
         {
             println!("cargo:rerun-if-changed=native/package-drop-windows.cpp");
             println!("cargo:rerun-if-changed=native/package-drop-windows.h");
@@ -17,7 +15,7 @@ fn main() {
                 // C++ containers must not add an MSVCP140.dll prerequisite.
                 .static_crt(true)
                 .file("native/package-drop-windows.cpp")
-                .flag("/std:c++17")
+                .std("c++17")
                 .compile("oink-package-drop");
             for library in ["ole32", "shell32", "comctl32", "user32", "uuid"] {
                 println!("cargo:rustc-link-lib={library}");
