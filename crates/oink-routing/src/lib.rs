@@ -21,6 +21,7 @@ pub mod input;
 pub mod layout;
 pub mod negotiation;
 pub mod router;
+pub mod shortcut;
 pub mod simple_layout;
 
 pub use config::{ButtonHandoff, Os, RouterConfig, RoutingSettings};

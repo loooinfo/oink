@@ -1079,6 +1079,27 @@ impl Driver {
                 let now = self.micros();
                 self.adapter.router_mut().record_mouse_shortcut(token, active, now);
             }
+            InputCommand::RecordScopedShortcut {
+                token,
+                active,
+                deadline,
+                reply,
+            } => {
+                let now = self.micros();
+                let admitted = (!active
+                    || (Instant::now() < deadline
+                        && self.capture_initialized
+                        && self.capture_fault == Some(oink_protocol::v1::dto::ResourceFaultCode::None)
+                        && !self.paused
+                        && self.update_hold.is_none()))
+                    && self
+                        .adapter
+                        .router_mut()
+                        .record_scoped_shortcut(token.clone(), active, now);
+                if reply.try_send(admitted).is_err() && active && admitted {
+                    self.adapter.router_mut().record_scoped_shortcut(token, false, now);
+                }
+            }
             InputCommand::Hotkeys(hotkeys) => {
                 self.resume_hotkey = hotkeys
                     .iter()
@@ -1097,6 +1118,10 @@ impl Driver {
                         }
                     });
                 self.adapter.router_mut().set_hotkeys(hotkeys);
+            }
+            InputCommand::ScopedShortcuts(bindings) => self.adapter.router_mut().set_scoped_shortcuts(bindings),
+            InputCommand::AcceptScopedShortcuts(enabled) => {
+                self.adapter.router_mut().set_accept_scoped_shortcuts(enabled)
             }
             InputCommand::EventFrequency(frequency) => {
                 if self.budget.frequency() != frequency {
@@ -2044,6 +2069,9 @@ impl Driver {
                 Output::LockWindows(permit) => self
                     .inject
                     .push_in_epoch(self.input_safety, InjectItem::LockWindows(permit)),
+                Output::ExecuteShortcut { action, permit } => self
+                    .inject
+                    .push_in_epoch(self.input_safety, InjectItem::Shortcut { action, permit }),
                 Output::Send { to, msg, delivery: _ } => self.send_from(to, msg, from),
                 Output::Inject(event @ InjectEvent::Volume { .. }) => {
                     if let Some(work) = self.inject.ordinary_input(self.input_safety) {
@@ -2748,7 +2776,14 @@ impl CaptureLoop for Driver {
             let enabled = self.inject.backend().caps_lock_switches_input_source();
             self.adapter.router_mut().set_mac_caps_switch(enabled.unwrap_or(false));
         }
-        let disposition = self.adapter.router_mut().on_local_event(event, now);
+        let disposition = if !event.physical
+            && oink_input::diagnostics::capture_metadata().backend_generated == Some(true)
+            && self.adapter.router_mut().release_recorded_shortcut_key(event)
+        {
+            Disposition::Swallow
+        } else {
+            self.adapter.router_mut().on_local_event(event, now)
+        };
         if let Some(trace) = &self.inject.trace {
             trace.finish_capture_path(
                 event,

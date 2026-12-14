@@ -177,6 +177,8 @@ impl RouterAdapter for Adapter {
         );
         self.router.set_peer_touchpad_contacts(peer, state.touchpad_contacts);
         self.router
+            .set_peer_scoped_shortcuts(peer, admission.agreement.contains(oink_routing::shortcut::CAPABILITY));
+        self.router
             .set_peer_scroll_pixels(peer, admission.agreement.contains("oink.input.scroll-pixels/1"));
         self.router
             .set_peer_touchpad_options(peer, admission.agreement.contains("oink.input.touchpad-options/1"));

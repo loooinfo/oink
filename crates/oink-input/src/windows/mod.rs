@@ -110,6 +110,35 @@ fn run_actions(actions: &[WinAction]) -> Result<(), InputError> {
     Ok(())
 }
 
+/// Submit one tagged chord only after other keyboard owners have released it.
+fn execute_isolated_shortcut(keys: &[KeyCode]) -> Result<(), InputError> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, MAPVK_VSC_TO_VK_EX, MapVirtualKeyW};
+    crate::shortcut::wait_for_idle(|| {
+        [0xa2, 0xa0, 0xa4, 0x5b, 0xa3, 0xa1, 0xa5, 0x5c].into_iter()
+            .chain(keys.iter().filter_map(|key| keymap::lookup_hid(*key).map(|entry| {
+                if entry.vk != 0 { entry.vk as u32 } else {
+                    // SAFETY: translates a scalar scan code with the current layout.
+                    unsafe { MapVirtualKeyW(entry.scancode as u32, MAPVK_VSC_TO_VK_EX) }
+                }
+            })).map(|vk| vk as i32))
+            // SAFETY: read-only query on the interactive native worker.
+            .all(|vk| unsafe { GetAsyncKeyState(vk) } >= 0)
+    })?;
+    let mut events = Vec::new();
+    for key in keys {
+        events.push(inject::key(*key, true).ok_or(InputError::Unsupported)?);
+    }
+    for key in keys.iter().rev() {
+        events.push(inject::key(*key, false).ok_or(InputError::Unsupported)?);
+    }
+    let result = send(&events);
+    if result.is_err() {
+        let cleanup: Vec<_> = keys.iter().rev().filter_map(|key| inject::key(*key, false)).collect();
+        let _ = send(&cleanup);
+    }
+    result
+}
+
 impl WinInput {
     fn take_hook(&self) -> Option<hook::HookHandle> {
         self.hook.lock().ok().and_then(|mut g| g.take())
@@ -476,6 +505,26 @@ impl InputBackend for WinInput {
         // SAFETY: no pointers/handles; production callers run in the logged-in
         // interactive user backend, not the session-0 service.
         unsafe { LockWorkStation() }.map_err(|e| InputError::Platform(format!("LockWorkStation: {e}")))
+    }
+
+    fn execute_shortcut(&self, action: &oink_foundation::shortcut::NativeShortcutAction) -> Result<(), InputError> {
+        use oink_foundation::shortcut::NativeShortcutAction;
+        if !self.input_safety().active() {
+            return Err(InputError::NotStarted);
+        }
+        let keys = match action {
+            NativeShortcutAction::LockScreen => return self.lock_workstation(),
+            // Compatibility with requests sent by earlier personal builds.
+            // Windows owns the desktop toggle state; every invocation sends Win+D.
+            NativeShortcutAction::ShowDesktop => vec![KeyCode::LEFT_GUI, KeyCode::keyboard(0x07)],
+            NativeShortcutAction::Keys(keys) => keys.clone(),
+        };
+        // Windows does not reliably accept an injected Win+L. Preserve its
+        // normal meaning using the public interactive-session lock operation.
+        if crate::shortcut::is_windows_lock(&keys) {
+            return self.lock_workstation();
+        }
+        execute_isolated_shortcut(&keys)
     }
 
     fn inject(&self, event: &InjectEvent) -> Result<(), InputError> {

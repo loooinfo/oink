@@ -803,6 +803,9 @@ impl AgentApi for RemoteApi {
     fn record_mouse_shortcut(&self, token: String, active: bool) -> ApiResult<()> {
         self.call(Request::RecordMouseShortcut { token, active })
     }
+    fn record_scoped_shortcut(&self, token: String, active: bool) -> ApiResult<()> {
+        self.call(Request::RecordScopedShortcut { token, active })
+    }
     fn input_settings(&self) -> ApiResult<InputSettings> {
         self.call(Request::InputSettings)
     }

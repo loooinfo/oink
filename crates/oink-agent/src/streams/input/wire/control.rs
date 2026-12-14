@@ -131,6 +131,23 @@ fn read_trail(value: w::TrailContinuation) -> v1::Result<TrailContinuation> {
 
 pub(super) fn encode(value: &ControlMsg) -> v1::Result<Message> {
     Ok(match value {
+        ControlMsg::ScopedShortcut(request) => {
+            use oink_foundation::shortcut::NativeShortcutAction;
+            let (action, keys) = match &request.action {
+                NativeShortcutAction::ShowDesktop => (0u8, Vec::new()),
+                NativeShortcutAction::LockScreen => (1, Vec::new()),
+                NativeShortcutAction::Keys(keys) => (2, keys.iter().map(|key| key.0).collect()),
+            };
+            Message::ControlScopedShortcut(w::ControlScopedShortcut::from_raw(map([
+                (1, boot(request.source).write()),
+                (2, boot(request.target).write()),
+                (3, request.id.write()),
+                (4, action.write()),
+                (5, List::<_, 5>(keys).write()),
+                (6, FixedBytes(request.source_instance).write()),
+                (7, FixedBytes(request.target_instance).write()),
+            ]))?)
+        }
         ControlMsg::UnlockQuery { epoch } => {
             Message::ControlUnlockQuery(w::ControlUnlockQuery::from_raw(map([(1, epoch.write())]))?)
         }
@@ -287,6 +304,24 @@ pub(super) fn encode(value: &ControlMsg) -> v1::Result<Message> {
 }
 pub(super) fn decode(value: Message) -> v1::Result<ControlMsg> {
     Ok(match value {
+        Message::ControlScopedShortcut(v) => {
+            use oink_foundation::{input::KeyCode, shortcut::NativeShortcutAction};
+            let keys = v.keys()?.0;
+            let action = match (v.action()?, keys.is_empty()) {
+                (0, true) => NativeShortcutAction::ShowDesktop,
+                (1, true) => NativeShortcutAction::LockScreen,
+                (2, false) => NativeShortcutAction::Keys(keys.into_iter().map(KeyCode).collect()),
+                _ => return Err(v1::ErrorCode::UnsupportedValue.into()),
+            };
+            ControlMsg::ScopedShortcut(oink_routing::shortcut::ShortcutRequest {
+                source: read_boot(&v.source()?)?,
+                target: read_boot(&v.target()?)?,
+                id: v.request_id()?,
+                action,
+                source_instance: v.source_instance()?.0,
+                target_instance: v.target_instance()?.0,
+            })
+        }
         Message::ControlUnlockQuery(v) => ControlMsg::UnlockQuery { epoch: v.epoch()? },
         Message::ControlSyncUnlock(v) => ControlMsg::SyncUnlock { epoch: v.epoch()? },
         Message::ControlUnlockReply(v) => ControlMsg::UnlockReply {

@@ -33,6 +33,7 @@ mod physical_buttons;
 mod physical_motion;
 mod resume_hotkey;
 mod session;
+mod shortcut;
 pub(crate) use session::authoritative as session_locked_authoritative;
 mod sysevent;
 mod system;
@@ -259,6 +260,12 @@ impl InputBackend for MacInput {
 
     fn inject(&self, event: &InjectEvent) -> Result<(), InputError> {
         self.injector.inject(event)
+    }
+    fn execute_shortcut(&self, action: &oink_foundation::shortcut::NativeShortcutAction) -> Result<(), InputError> {
+        if !self.input_safety().active() {
+            return Err(InputError::NotStarted);
+        }
+        shortcut::execute(action)
     }
     fn rebase_pointer_motion(&self) -> Result<Point, InputError> {
         self.injector.rebase_pointer_motion()

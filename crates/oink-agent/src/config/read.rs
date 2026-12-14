@@ -199,7 +199,8 @@ pub(crate) fn patch_json(raw: &mut Value, before: &Value, after: &Value) {
                 // A chord is one value. Explicit edits are already present in
                 // raw when persist replays this patch; retaining primitive key
                 // names individually would append the replacement key twice.
-                if key == "keys" && after.contains_key("action") {
+                let scoped = after.get("action").is_some_and(Value::is_object) && after.contains_key("id");
+                if (key == "keys" && after.contains_key("action")) || (scoped && key == "devices") {
                     raw.insert(key.clone(), value.clone());
                     continue;
                 }
@@ -242,7 +243,9 @@ pub(crate) fn patch_json(raw: &mut Value, before: &Value, after: &Value) {
                 }
                 updated.extend(
                     raw.iter()
-                        .filter(|v| !before.iter().any(|old| hotkey_identity(old, v)))
+                        // Explicit edits may already have inserted a newly known
+                        // row into raw. Retain only rows unknown to both snapshots.
+                        .filter(|v| !before.iter().chain(after).any(|known| hotkey_identity(known, v)))
                         .cloned(),
                 );
                 *raw = updated;
@@ -315,6 +318,14 @@ fn known_equal(raw: &Value, known: &Value) -> bool {
 }
 
 fn hotkey_identity(a: &Value, b: &Value) -> bool {
+    // Scoped actions have an editable object payload; stable rule IDs, not
+    // identical execution chords, determine which retained row is being edited.
+    if a.get("action").is_some_and(Value::is_object) || b.get("action").is_some_and(Value::is_object) {
+        return a
+            .get("id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| b.get("id").and_then(Value::as_str) == Some(id));
+    }
     a.get("action") == b.get("action")
         && a.get("device").filter(|v| !v.is_null()) == b.get("device").filter(|v| !v.is_null())
         && a.get("profile").filter(|v| !v.is_null()) == b.get("profile").filter(|v| !v.is_null())
@@ -323,6 +334,69 @@ fn hotkey_identity(a: &Value, b: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scoped_shortcut_new_rules_are_not_retained_twice_when_persistence_replays_the_patch() {
+        let before = serde_json::json!([
+            {"id":"desktop","action":{"kind":"show_desktop"},"keys":["Ctrl","D"]}
+        ]);
+        let mut raw = before.clone();
+        raw.as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"action":"future_action","future":true}));
+        let after = serde_json::json!([
+            before[0],
+            {"id":"custom","action":{"kind":"custom","windows":["Alt","Tab"]},"keys":["Ctrl","F6"]}
+        ]);
+        explicit_json(&mut raw, &after, &after);
+        patch_json(&mut raw, &before, &after);
+        assert_eq!(raw.as_array().unwrap().len(), 3);
+        assert_eq!(raw[0], after[0]);
+        assert_eq!(raw[1], after[1]);
+        assert_eq!(raw[2], serde_json::json!({"action":"future_action","future":true}));
+    }
+
+    #[test]
+    fn scoped_shortcut_explicit_targets_are_one_value_when_persistence_replays_the_patch() {
+        let before = serde_json::json!({"scoped_shortcuts":[{
+            "id":"show","action":{"kind":"show_desktop"},"keys":["Ctrl","D"],"devices":[]
+        }]});
+        let mut after = before.clone();
+        after["scoped_shortcuts"][0]["devices"] = serde_json::json!(["target-a"]);
+        let mut raw = serde_json::json!({});
+        explicit_json(&mut raw, &after, &after);
+        patch_json(&mut raw, &before, &after);
+        assert_eq!(raw, after);
+        let previous = after.clone();
+        after["scoped_shortcuts"][0]["devices"] = serde_json::json!(["target-b"]);
+        explicit_json(&mut raw, &after, &after);
+        patch_json(&mut raw, &previous, &after);
+        assert_eq!(raw, after);
+    }
+
+    #[test]
+    fn scoped_shortcut_ids_preserve_distinct_custom_rules_and_unknown_fields_on_edits_and_removal() {
+        let before = serde_json::json!([
+            {"id":"a","action":{"kind":"custom","windows":["Alt","Tab"]},"keys":["Ctrl","A"],"devices":[]},
+            {"id":"b","action":{"kind":"custom","windows":["Alt","Tab"]},"keys":["Ctrl","B"],"devices":[]}
+        ]);
+        let mut raw = before.clone();
+        raw[0]["future"] = "belongs-to-a".into();
+        raw[1]["future"] = "belongs-to-b".into();
+        let mut after = before.clone();
+        after[1]["action"]["windows"] = serde_json::json!(["Ctrl", "X"]);
+        explicit_json(&mut raw, &after, &after);
+        patch_json(&mut raw, &before, &after);
+        assert_eq!(raw.as_array().unwrap().len(), 2);
+        assert_eq!(raw[0]["future"], "belongs-to-a");
+        assert_eq!(raw[1]["future"], "belongs-to-b");
+        assert_eq!(raw[1]["action"], after[1]["action"]);
+        let remaining = serde_json::json!([after[1]]);
+        explicit_json(&mut raw, &remaining, &remaining);
+        patch_json(&mut raw, &after, &remaining);
+        assert_eq!(raw.as_array().unwrap().len(), 1);
+        assert_eq!(raw[0]["id"], "b");
+        assert_eq!(raw[0]["future"], "belongs-to-b");
+    }
 
     #[test]
     fn switch_layout_patch_uses_profile_as_the_target_identity() {

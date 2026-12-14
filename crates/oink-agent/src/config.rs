@@ -51,6 +51,9 @@ pub struct Settings {
     /// Confirmation only; the operating system owns the actual login-item state.
     pub launch_at_login_configured: bool,
     pub hotkeys: Option<Vec<crate::api::Hotkey>>,
+    pub scoped_shortcuts: Vec<oink_routing::shortcut::ScopedShortcut>,
+    /// Device-local permission to execute shortcut actions from other devices.
+    pub accept_scoped_shortcuts: bool,
     pub clipboard: Option<oink_clipboard::policy::Settings>,
     pub file_provider_placeholder_pool: bool,
     pub received_files_cleanup: crate::api::ReceivedFilesCleanup,
@@ -101,6 +104,8 @@ impl Default for Settings {
             onboarding_done: false,
             launch_at_login_configured: false,
             hotkeys: Some(crate::agent_api::default_hotkeys()),
+            scoped_shortcuts: oink_routing::shortcut::defaults(),
+            accept_scoped_shortcuts: true,
             clipboard: Some(crate::clip::default_settings()),
             file_provider_placeholder_pool: true,
             received_files_cleanup: Default::default(),
@@ -1430,6 +1435,82 @@ mod tests {
             loaded = AgentConfig::load_from(dir.path()).unwrap();
             assert_eq!(loaded.settings.hotkeys.as_ref(), Some(&keys));
         }
+    }
+
+    #[test]
+    fn scoped_shortcut_receiving_defaults_on_and_survives_restart_when_disabled() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = AgentConfig::load_from(dir.path()).unwrap();
+        assert!(config.settings.accept_scoped_shortcuts);
+        let rules = config.settings.scoped_shortcuts.clone();
+        for enabled in [false, true, false] {
+            config
+                .update_local(&serde_json::json!({"accept_scoped_shortcuts":enabled}), |s| {
+                    s.accept_scoped_shortcuts = enabled;
+                })
+                .unwrap();
+            config = AgentConfig::load_from(dir.path()).unwrap();
+            assert_eq!(config.settings.accept_scoped_shortcuts, enabled);
+            assert_eq!(config.settings.scoped_shortcuts, rules);
+        }
+    }
+
+    #[test]
+    fn scoped_shortcut_defaults_and_explicit_rules_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = AgentConfig::load_from(dir.path()).unwrap();
+        assert_eq!(config.settings.scoped_shortcuts.len(), 1);
+        assert!(config.settings.scoped_shortcuts.iter().all(|rule| !rule.enabled));
+        let mut rules = config.settings.scoped_shortcuts.clone();
+        rules[0].enabled = true;
+        rules[0].scope = oink_routing::shortcut::ShortcutScope::Selected;
+        rules[0].devices = vec![oink_foundation::DeviceId([2; 32]).to_hex()];
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            stored(dir.path())["local"]["scoped_shortcuts"],
+            serde_json::to_value(&rules).unwrap()
+        );
+        let loaded = AgentConfig::load_from(dir.path()).unwrap();
+        assert_eq!(loaded.settings.scoped_shortcuts, rules);
+        rules[0].devices = vec![oink_foundation::DeviceId([3; 32]).to_hex()];
+        let mut custom = rules[0].clone();
+        custom.id = "custom-a".into();
+        custom.keys = vec!["Ctrl".into(), "Shift".into(), "F6".into()];
+        custom.action = oink_routing::shortcut::ShortcutAction::Custom {
+            windows: vec!["Alt".into(), "Tab".into()],
+            macos: Vec::new(),
+        };
+        rules.push(custom.clone());
+        custom.id = "custom-b".into();
+        custom.keys = vec!["Ctrl".into(), "Shift".into(), "F7".into()];
+        rules.push(custom);
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            AgentConfig::load_from(dir.path()).unwrap().settings.scoped_shortcuts,
+            rules
+        );
+        rules.remove(1);
+        rules[1].action = oink_routing::shortcut::ShortcutAction::Custom {
+            windows: vec!["Ctrl".into(), "X".into()],
+            macos: Vec::new(),
+        };
+        config
+            .update_local(&serde_json::json!({"scoped_shortcuts":rules}), |s| {
+                s.scoped_shortcuts = rules.clone();
+            })
+            .unwrap();
+        assert_eq!(
+            AgentConfig::load_from(dir.path()).unwrap().settings.scoped_shortcuts,
+            rules
+        );
     }
 
     #[test]

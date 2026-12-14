@@ -48,6 +48,7 @@ pub struct EntryProtection {
 /// Input effects carried by the current Input stream.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ControlMsg {
+    ScopedShortcut(crate::shortcut::ShortcutRequest),
     LocalClick {
         epoch: u64,
         holder: DeviceId,

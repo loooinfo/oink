@@ -77,6 +77,7 @@ pub const BASELINE: &[&str] = &[
     "oink.low/1",
 ];
 pub const CAPABILITIES: &[&str] = &[
+    "oink.input.scoped-shortcuts/1",
     "oink.core/1",
     "oink.group/1",
     "oink.input/1",

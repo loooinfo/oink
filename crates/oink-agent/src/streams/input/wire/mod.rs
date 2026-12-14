@@ -122,7 +122,7 @@ pub(crate) fn decode(bytes: &[u8], peer: &PeerAdmission, datagram: bool) -> v1::
         _ if (0x0100..=0x010f).contains(&frame.header.type_id)
             || matches!(
                 frame.header.type_id,
-                0x1300 | 0x1301 | 0x1302 | 0x1303 | 0x1304 | 0x1305 | 0x0111
+                0x1300 | 0x1301 | 0x1302 | 0x1303 | 0x1304 | 0x1305 | 0x1306 | 0x0111
             ) =>
         {
             control::decode(message).map(|value| Decoded::Packet(Packet::Control(value)))
@@ -145,6 +145,7 @@ pub(crate) fn encode_wire(message: &v1::Message, out: &mut [u8]) -> v1::Result<u
 }
 pub(crate) fn supported(message: &Packet, peer: &PeerAdmission) -> bool {
     let capability = match message {
+        Packet::Control(ControlMsg::ScopedShortcut(_)) => oink_routing::shortcut::CAPABILITY,
         Packet::Input(input) | Packet::TimedInput { input, .. } => return input_supported(input, peer),
         Packet::Control(ControlMsg::GameMode { .. } | ControlMsg::SetGameMode { .. }) => "oink.input.relative/1",
         Packet::Control(ControlMsg::CursorTrail { .. } | ControlMsg::CursorTrailHandoff { .. }) => "oink.input.trail/1",
@@ -352,6 +353,86 @@ mod windows_lock_tests {
 }
 
 #[cfg(test)]
+mod scoped_shortcut_tests {
+    use super::*;
+    use oink_foundation::{input::KeyCode, shortcut::NativeShortcutAction};
+    use oink_routing::shortcut::{CAPABILITY, ShortcutRequest};
+
+    #[test]
+    fn scoped_actions_roundtrip_and_require_the_optional_capability() {
+        let boot = Boot {
+            device_id: oink_foundation::DeviceId([1; 32]),
+            nonce: [2; 16],
+        };
+        for action in [
+            NativeShortcutAction::ShowDesktop,
+            NativeShortcutAction::LockScreen,
+            NativeShortcutAction::Keys(vec![KeyCode::LEFT_CTRL, KeyCode::keyboard(0x1b)]),
+        ] {
+            let packet = Packet::Control(ControlMsg::ScopedShortcut(ShortcutRequest {
+                source: boot,
+                target: boot,
+                source_instance: [3; 16],
+                target_instance: [4; 16],
+                id: 5,
+                action,
+            }));
+            for capable in [false, true] {
+                let mut caps = vec!["oink.core/1".into(), "oink.input/1".into()];
+                if capable {
+                    caps.push(CAPABILITY.into());
+                }
+                let peer = PeerAdmission {
+                    boot,
+                    link: oink_network::link::LinkId(1),
+                    agreement: Arc::new(Agreement::new(caps).unwrap()),
+                };
+                assert_eq!(supported(&packet, &peer), capable);
+                let mut bytes = [0; 512];
+                let n = encode(&packet, &mut bytes).unwrap();
+                if capable {
+                    assert!(matches!(decode(&bytes[..n],&peer,false).unwrap(),Decoded::Packet(found) if found==packet));
+                } else {
+                    assert!(decode(&bytes[..n], &peer, false).is_err());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_actions_and_invalid_preset_payloads_are_refused() {
+        use oink_protocol::v1::{RawValue, dto, schema::WireDto};
+        let boot = Boot {
+            device_id: oink_foundation::DeviceId([1; 32]),
+            nonce: [2; 16],
+        };
+        let base = control::encode(&ControlMsg::ScopedShortcut(ShortcutRequest {
+            source: boot,
+            target: boot,
+            source_instance: [3; 16],
+            target_instance: [4; 16],
+            id: 5,
+            action: NativeShortcutAction::ShowDesktop,
+        }))
+        .unwrap();
+        let v1::Message::ControlScopedShortcut(base) = base else {
+            panic!()
+        };
+        for (action, keys) in [
+            (99, vec![]),
+            (0, vec![RawValue::Uint(KeyCode::LEFT_CTRL.0.into())]),
+            (2, vec![]),
+        ] {
+            let mut raw = base.raw().clone();
+            raw.insert(4, RawValue::Uint(action));
+            raw.insert(5, RawValue::Array(keys));
+            let wire = dto::ControlScopedShortcut::from_raw(raw).unwrap();
+            assert!(control::decode(v1::Message::ControlScopedShortcut(wire)).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
 mod retirement_tests {
     use super::*;
     #[test]
@@ -502,6 +583,14 @@ mod dispatch_tests {
                 target: boot,
                 epoch: 1,
                 id: 1,
+            }),
+            ControlMsg::ScopedShortcut(oink_routing::shortcut::ShortcutRequest {
+                source: boot,
+                target: boot,
+                source_instance: [1; 16],
+                target_instance: [1; 16],
+                id: 1,
+                action: oink_foundation::shortcut::NativeShortcutAction::ShowDesktop,
             }),
             ControlMsg::MovePointerEnter {
                 epoch: 1,

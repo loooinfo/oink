@@ -523,6 +523,9 @@ impl Node {
                 self.emit(ApiEvent::Focus(self.focus_view(&focus)));
             }
             StatusEvent::Hotkey { action } => self.on_hotkey(&action),
+            StatusEvent::KeyboardShortcutRecorded { token, keys } => {
+                self.emit(ApiEvent::KeyboardShortcutRecorded { token, keys })
+            }
             StatusEvent::MouseShortcutRecorded { token, keys } => {
                 self.emit(ApiEvent::MouseShortcutRecorded { token, keys })
             }

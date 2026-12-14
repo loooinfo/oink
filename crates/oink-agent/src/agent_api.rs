@@ -762,6 +762,8 @@ pub(crate) fn input_settings(node: &Node) -> InputSettings {
     let speed_mode = s.speed_mode;
     let contacts_injection_available = node.contacts_injection_available();
     InputSettings {
+        scoped_shortcuts: s.scoped_shortcuts.clone(),
+        accept_scoped_shortcuts: s.accept_scoped_shortcuts,
         keyboard_release_keys: crate::api::keyboard_release_keys(),
         mac_caps_switches_input_source: node.input_backend().caps_lock_switches_input_source(),
         key_support: KeySupport::default(),
@@ -1385,6 +1387,35 @@ impl AgentApi for Node {
             .send(crate::threads::input::InputCommand::RecordMouseShortcut { token, active });
         Ok(())
     }
+    fn record_scoped_shortcut(&self, token: String, active: bool) -> ApiResult<()> {
+        if token.is_empty() || token.len() > 96 {
+            return Err(invalid("Invalid recording token"));
+        }
+        let (reply, result) = std::sync::mpsc::sync_channel(1);
+        let input = self.input_thread()?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        input.send(crate::threads::input::InputCommand::RecordScopedShortcut {
+            token: token.clone(),
+            active,
+            deadline,
+            reply: reply.clone(),
+        });
+        match result.recv_timeout(std::time::Duration::from_secs(2)) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(unavailable("keyboard capture is unavailable")),
+            Err(_) => {
+                // Close an admission that raced the timeout; a stale queued start
+                // also checks its deadline before changing the router.
+                input.send(crate::threads::input::InputCommand::RecordScopedShortcut {
+                    token,
+                    active: false,
+                    deadline,
+                    reply,
+                });
+                Err(unavailable("input owner did not acknowledge shortcut recording"))
+            }
+        }
+    }
     fn input_settings(&self) -> ApiResult<InputSettings> {
         Ok(input_settings(self))
     }
@@ -1411,6 +1442,32 @@ impl AgentApi for Node {
             return Err(invalid("Cursor trail duration must be within 100–60000 ms"));
         }
         let emergency_hold = crate::config::EmergencyHoldMs::try_from(s.emergency_hold_ms).map_err(invalid)?;
+        if patch.value().get("scoped_shortcuts").is_some()
+            || patch.value().get("hotkeys").is_some()
+            || patch.value().get("keyboard_release_keys").is_some()
+        {
+            oink_routing::shortcut::validate(&s.scoped_shortcuts).map_err(invalid)?;
+            for shortcut in &s.scoped_shortcuts {
+                if shortcut.keys.is_empty() {
+                    continue;
+                }
+                let chord = oink_routing::Chord::parse(&shortcut.keys).map_err(|e| invalid(e.to_string()))?;
+                if s.hotkeys
+                    .iter()
+                    .filter(|h| h.action != HotkeyAction::LockEscape)
+                    .any(|h| oink_routing::Chord::parse(&h.keys).ok() == Some(chord))
+                    || oink_routing::Chord::parse(&s.keyboard_release_keys).ok() == Some(chord)
+                {
+                    return Err(invalid("Shortcut action conflicts with an existing shortcut"));
+                }
+                if cfg!(windows)
+                    && chord.key == oink_foundation::input::KeyCode::keyboard(0x0f)
+                    && chord.mods == oink_routing::Mods::META
+                {
+                    return Err(invalid("Win+L is reserved for the local operating system"));
+                }
+            }
+        }
         // Released 0.3.3 configurations can contain conflicting local
         // shortcuts after a group merge. Reject bad shortcut edits, but do not
         // let existing shortcut damage veto an unrelated preference patch.
@@ -1506,6 +1563,12 @@ impl AgentApi for Node {
             };
             if let Some(hotkeys) = saved_hotkeys {
                 candidate.hotkeys = Some(hotkeys);
+            }
+            if patch.value().get("scoped_shortcuts").is_some() {
+                candidate.scoped_shortcuts = s.scoped_shortcuts.clone();
+            }
+            if patch.value().get("accept_scoped_shortcuts").is_some() {
+                candidate.accept_scoped_shortcuts = s.accept_scoped_shortcuts;
             }
         })?;
         drop(_gate);

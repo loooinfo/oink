@@ -293,6 +293,80 @@ pub fn key_code(name: &str) -> Option<KeyCode> {
     Some(k(usage))
 }
 
+/// Canonical UI name for a physical keyboard usage.
+pub fn key_name(code: KeyCode) -> Option<String> {
+    if code.page() != KeyCode::PAGE_KEYBOARD {
+        return None;
+    }
+    let usage = code.usage();
+    match usage {
+        0x04..=0x1D => return Some(char::from(b'A' + (usage - 0x04) as u8).to_string()),
+        0x1E..=0x26 => return Some((usage - 0x1E + 1).to_string()),
+        0x27 => return Some("0".into()),
+        0x3A..=0x45 => return Some(format!("F{}", usage - 0x3A + 1)),
+        0x68..=0x73 => return Some(format!("F{}", usage - 0x68 + 13)),
+        0x59..=0x61 => return Some(format!("Numpad{}", usage - 0x59 + 1)),
+        0x62 => return Some("Numpad0".into()),
+        _ => {}
+    }
+    Some(
+        match usage {
+            0x28 => "Enter",
+            0x29 => "Escape",
+            0x2A => "Backspace",
+            0x2B => "Tab",
+            0x2C => "Space",
+            0x2D => "Minus",
+            0x2E => "Equal",
+            0x2F => "BracketLeft",
+            0x30 => "BracketRight",
+            0x31 => "Backslash",
+            0x32 => "IntlHash",
+            0x33 => "Semicolon",
+            0x34 => "Quote",
+            0x35 => "Backquote",
+            0x36 => "Comma",
+            0x37 => "Period",
+            0x38 => "Slash",
+            0x39 => "CapsLock",
+            0x46 => "PrintScreen",
+            0x47 => "ScrollLock",
+            0x48 => "Pause",
+            0x49 => "Insert",
+            0x4A => "Home",
+            0x4B => "PageUp",
+            0x4C => "Delete",
+            0x4D => "End",
+            0x4E => "PageDown",
+            0x4F => "ArrowRight",
+            0x50 => "ArrowLeft",
+            0x51 => "ArrowDown",
+            0x52 => "ArrowUp",
+            0x53 => "NumLock",
+            0x54 => "NumpadDivide",
+            0x55 => "NumpadMultiply",
+            0x56 => "NumpadSubtract",
+            0x57 => "NumpadAdd",
+            0x58 => "NumpadEnter",
+            0x63 => "NumpadDecimal",
+            0x64 => "IntlBackslash",
+            0x65 => "ContextMenu",
+            0x67 => "NumpadEqual",
+            0x75 => "Help",
+            0x85 => "NumpadComma",
+            0x87 => "IntlRo",
+            0x88 => "KanaMode",
+            0x89 => "IntlYen",
+            0x8A => "Convert",
+            0x8B => "NonConvert",
+            0x90 => "Lang1",
+            0x91 => "Lang2",
+            _ => return None,
+        }
+        .into(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

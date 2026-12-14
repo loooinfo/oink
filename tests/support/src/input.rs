@@ -38,6 +38,7 @@ struct State {
     system_clip_reads: u64,
     injected: Vec<InjectEvent>,
     workstation_locks: Vec<usize>,
+    shortcuts: Vec<(usize, oink_foundation::shortcut::NativeShortcutAction)>,
     timed_injections: Option<Vec<(std::time::Instant, InjectEvent)>>,
     injection_sources: Option<Vec<Option<oink_input::source_time::InjectionSource>>>,
     feel: FeelProfile,
@@ -256,6 +257,9 @@ impl FakeInput {
     /// Fake lock requests record the preceding injection count; never call an OS.
     pub fn workstation_locks(&self) -> Vec<usize> {
         self.state.lock().unwrap().workstation_locks.clone()
+    }
+    pub fn shortcuts(&self) -> Vec<(usize, oink_foundation::shortcut::NativeShortcutAction)> {
+        self.state.lock().unwrap().shortcuts.clone()
     }
 
     /// 取出并清空已注入的事件。
@@ -558,6 +562,13 @@ impl InputBackend for FakeInput {
         let mut state = self.state.lock().unwrap();
         let before = state.injected.len();
         state.workstation_locks.push(before);
+        Ok(())
+    }
+
+    fn execute_shortcut(&self, action: &oink_foundation::shortcut::NativeShortcutAction) -> Result<(), InputError> {
+        let mut state = self.state.lock().unwrap();
+        let before = state.injected.len();
+        state.shortcuts.push((before, action.clone()));
         Ok(())
     }
 

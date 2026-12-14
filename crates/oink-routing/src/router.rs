@@ -53,7 +53,11 @@ mod input_pair;
 pub(crate) mod keyboard;
 mod local_click;
 mod local_modes;
+mod shortcut;
 mod windows_lock;
+pub use shortcut::ShortcutPermit;
+#[cfg(test)]
+mod shortcut_tests;
 pub use windows_lock::WindowsLockPermit;
 mod screen;
 mod source_foreground;
@@ -213,6 +217,10 @@ pub trait RoutingDiagnostics: Send + Sync {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Output {
+    ExecuteShortcut {
+        action: oink_foundation::shortcut::NativeShortcutAction,
+        permit: ShortcutPermit,
+    },
     /// The audio owner validates the pinned claim/output before changing native volume.
     ExitVolumeKey {
         source: oink_foundation::session::Boot,
@@ -316,6 +324,10 @@ pub enum StatusEvent {
     /// （界面 API 的 `HotkeyAction` 名字，例如 `"toggle_sharing"`）。
     Hotkey {
         action: String,
+    },
+    KeyboardShortcutRecorded {
+        token: String,
+        keys: Vec<String>,
     },
     MouseShortcutRecorded {
         token: String,
@@ -467,6 +479,7 @@ enum VolumeTarget {
 
 /// 输入路由状态机。每台设备一个。
 pub struct Router {
+    shortcuts: shortcut::State,
     cfg: RouterConfig,
     admitted_boots: HashMap<DeviceId, oink_foundation::session::Boot>,
     /// 当前使用的布局查询（配置模块编译后发布）。
@@ -647,6 +660,7 @@ impl Router {
         let admitted_boots = HashMap::from([(me, cfg.boot)]);
         let game = GameState::for_owner(cfg.settings.game_mode_preference);
         let mut router = Self {
+            shortcuts: Default::default(),
             cfg,
             admitted_boots,
             layout,
@@ -1091,6 +1105,7 @@ impl Router {
     /// 其他设备（session admission），它们把本机当作离线。
     pub fn set_paused(&mut self, paused: bool) {
         if paused {
+            self.cancel_keyboard_shortcut_recording();
             self.local_click_cancel();
         }
         if paused {
@@ -1238,6 +1253,7 @@ impl Router {
         if !available {
             // The native capture generation ended; its UP can no longer arrive.
             // A fresh tap/hook must not inherit a consumed button or pending pause.
+            self.reset_keyboard_shortcut_recording();
             self.consumed_mouse_shortcuts.clear();
             self.mouse_release_actions.clear();
             self.local_click_cancel();
@@ -1573,6 +1589,7 @@ impl Router {
 
     /// 取走待执行的输出（按产生顺序）。
     pub fn drain_outputs(&mut self) -> Vec<Output> {
+        self.refresh_shortcut_permits();
         self.refresh_windows_locks();
         self.sync_entry_protection();
         // 任何入口都可能改变焦点、按钮、游戏模式或设置：交出输出前统一同步拖尾状态。
@@ -1593,7 +1610,7 @@ impl Router {
                 .min();
         }
         let timeout = self.timeout_us();
-        let mut d = self.sync_deadline();
+        let mut d = self.sync_deadline().into_iter().chain(self.shortcut_deadline()).min();
         if let Some(t) = self
             .keyboard
             .deadline(self.keyboard_disabled() || self.mouse_disabled())
@@ -1665,10 +1682,13 @@ impl Router {
             self.keyboard.retire_modifier(code);
             self.gap_input.modifiers.remove(&(self.me(), code));
         }
+        self.local_rewrite = None;
+        if let Some(disposition) = self.keyboard_shortcut_event(ev, now) {
+            return disposition;
+        }
         if let Some(disposition) = self.mouse_shortcut_event(ev, now) {
             return disposition;
         }
-        self.local_rewrite = None;
         self.dnd.now = now;
         self.enforce_screen_policy();
         let decision_start = self.out.len();
@@ -1855,6 +1875,7 @@ impl Router {
 
     /// 定时器：心跳、超时检测、按键重复、滚动手势目标过期。
     pub fn tick(&mut self, now: Micros) {
+        self.flush_scoped_shortcuts(now);
         self.dnd.now = now;
         self.enforce_screen_policy();
         if self
@@ -2207,25 +2228,30 @@ impl Router {
                 self.keys.insert(code, vec![Target::Dropped]);
                 return Disposition::Swallow;
             }
-            if let Some(action) = self
+            let matched = self
                 .hotkeys
                 .matching(code, Mods::held(self.keys.keys().copied()))
-                .filter(|action| *action != "pause_all")
+                .map(str::to_owned)
+                .or_else(|| self.scoped_shortcut_matching(code, Mods::held(self.keys.keys().copied()), _now));
+            if let Some(action) = matched
+                .filter(|action| action != "pause_all")
                 .filter(|action| {
-                    *action != "lock_remote_windows"
+                    action != "lock_remote_windows"
                         || code != KeyCode::keyboard(0x0f)
                         || Mods::held(self.keys.keys().copied()) != Mods::META
                 })
-                .filter(|action| *action != "lock_remote_windows" || self.windows_lock_target().is_some())
+                .filter(|action| action != "lock_remote_windows" || self.windows_lock_target().is_some())
             {
                 // 全局快捷键：这个键不交给任何设备，它的重复与抬起也吞掉（`Dropped`）；已经交出去的
                 // 修饰键照常在原目标抬起，不会卡键。
-                let action = action.to_string();
                 tracing::info!(%action, "hotkey pressed");
                 self.keys.insert(code, vec![Target::Dropped]);
                 self.key_repeats.remove(&code);
                 // Capture the focus/epoch at the physical key press, before later
                 // input or an ordinary-thread hotkey dispatcher can change it.
+                if action.starts_with(crate::shortcut::ACTION_PREFIX) {
+                    self.begin_scoped_shortcut(&action, code, _now);
+                }
                 if action == "lock_remote_windows" {
                     self.request_windows_lock(self.windows_lock_target().expect("matched supported Windows target"));
                 } else {
@@ -2295,7 +2321,9 @@ impl Router {
             let Some(ts) = self.keys.remove(&code) else {
                 return Disposition::Pass;
             };
-            disposition_for(self.release_local_key(code, ts))
+            let pass = self.release_local_key(code, ts);
+            self.flush_scoped_shortcuts(_now);
+            disposition_for(pass)
         }
     }
 
@@ -2454,6 +2482,7 @@ impl Router {
     fn on_control(&mut self, from: DeviceId, msg: ControlMsg, now: Micros) {
         let pointer_shortcut = matches!(&msg, ControlMsg::MovePointerEnter { .. });
         match msg {
+            ControlMsg::ScopedShortcut(request) => self.receive_scoped_shortcut(from, request),
             ControlMsg::LocalClick {
                 epoch,
                 holder,

@@ -5,6 +5,16 @@ use crate::v1::hot::hot_map;
 use crate::v1::schema::{defaulted, no_validation, open_enum, required, wire_map};
 use crate::v1::{ErrorCode, RawMap, RawValue, Result};
 
+wire_map!(ControlScopedShortcut, no_validation, {
+    1 => source: Boot = required;
+    2 => target: Boot = required;
+    3 => request_id: u64 = required;
+    4 => action: u8 = required;
+    5 => keys: List<u32,5> = required;
+    6 => source_instance: Id16 = required;
+    7 => target_instance: Id16 = required;
+});
+
 wire_map!(ControlFeel,no_validation,{1=>profile:FeelProfile=required;});
 
 wire_map!(ControlFocusEnter, no_validation, {

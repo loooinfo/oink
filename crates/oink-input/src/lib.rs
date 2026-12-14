@@ -48,6 +48,8 @@ pub mod pointer_transition;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod quicker_compat;
 pub mod session_gate;
+#[cfg(any(windows, target_os = "macos", test))]
+mod shortcut;
 #[cfg(any(windows, test))]
 mod source_foreground;
 pub mod source_time;
@@ -315,6 +317,10 @@ pub trait InputBackend: Send + Sync {
     /// Explicit Windows session lock, called on the ordered injection worker.
     /// Other platforms refuse; this must never fall back to synthetic keys.
     fn lock_workstation(&self) -> Result<(), InputError> {
+        Err(InputError::Unsupported)
+    }
+    /// One atomic, tagged action on the ordered native worker. No pointer handoff.
+    fn execute_shortcut(&self, _action: &oink_foundation::shortcut::NativeShortcutAction) -> Result<(), InputError> {
         Err(InputError::Unsupported)
     }
     /// One-shot display wake / idle timer reset; does not change routing focus.

@@ -23,6 +23,7 @@ macro_rules! enum_schemas {
     };
 }
 dto_schemas! {
+    ControlScopedShortcut,
     ControlUnlockQuery,ControlUnlockReply,ControlSyncUnlock,    ControlPowerState,
     CloudLinkRequest,CloudLinkOffer,CloudLinkUnavailable,CloudLinkList,CloudLinkSelect,CloudLinkRead,NativeFileMetadata,WindowsFileDescriptor,MacPromiseGroup,MacPromiseControl,FulfilledRoot,
     ControlLocalClick, ControlMovePointer, PointerShortcutSlots, PointerShortcutSlot, DeviceOrder, DeviceOrderEntry,

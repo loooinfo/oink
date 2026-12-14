@@ -128,9 +128,17 @@ pub enum InputCommand {
         Arc<std::sync::atomic::AtomicBool>,
     ),
     Hotkeys(Vec<oink_routing::HotkeyBinding>),
+    ScopedShortcuts(Vec<oink_routing::shortcut::ScopedShortcut>),
+    AcceptScopedShortcuts(bool),
     RecordMouseShortcut {
         token: String,
         active: bool,
+    },
+    RecordScopedShortcut {
+        token: String,
+        active: bool,
+        deadline: std::time::Instant,
+        reply: std::sync::mpsc::SyncSender<bool>,
     },
     EventFrequency(oink_display::layout::EventFrequency),
     /// Explicit recording start/save snapshot; no periodic input-owner work.

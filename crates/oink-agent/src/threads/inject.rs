@@ -32,6 +32,10 @@ pub enum InjectItem {
         expect_released: bool,
     },
     LockWindows(oink_routing::router::WindowsLockPermit),
+    Shortcut {
+        action: oink_foundation::shortcut::NativeShortcutAction,
+        permit: oink_routing::router::ShortcutPermit,
+    },
     /// Inject one event; `from` is the peer whose key state it belongs to.
     Inject {
         event: InjectEvent,
@@ -163,6 +167,7 @@ fn session_sensitive(item: &InjectItem) -> bool {
         item,
         InjectItem::Inject { .. }
             | InjectItem::LockWindows(_)
+            | InjectItem::Shortcut { .. }
             | InjectItem::CursorRead { .. }
             | InjectItem::SetMode(_)
             | InjectItem::RestoreLocal { .. }
@@ -988,6 +993,13 @@ pub(crate) fn start_with_trace(
                             failed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         }
                     }
+                    InjectItem::Shortcut { action, permit } => {
+                        if permit.take()
+                            && let Err(error) = native.execute_shortcut(&action)
+                        {
+                            tracing::warn!(?action, %error, "shortcut action was not submitted");
+                        }
+                    }
                     InjectItem::Inject { mut event, from } => {
                         if queued.first_motion {
                             handoff_timing::native(Stage::FirstMotionStarted, 0);
@@ -1309,6 +1321,118 @@ impl Held {
 
 #[cfg(all(test, debug_assertions))]
 mod tests {
+    #[test]
+    fn scoped_shortcut_native_queue_orders_releases_and_honors_revocation() {
+        use super::*;
+        use oink_foundation::{input::KeyCode, session::Boot, shortcut::NativeShortcutAction};
+        use oink_routing::{Os, Output, Packet, Router, RouterConfig, control::ControlMsg, shortcut::ShortcutRequest};
+        use std::{
+            sync::{
+                Arc,
+                atomic::{AtomicU8, AtomicU64, Ordering},
+            },
+            time::{Duration, Instant},
+        };
+        for revoked in [false, true] {
+            let target = Boot {
+                device_id: DeviceId([1; 32]),
+                nonce: [1; 16],
+            };
+            let source = Boot {
+                device_id: DeviceId([2; 32]),
+                nonce: [2; 16],
+            };
+            let mut router = Router::new(
+                RouterConfig::new(target, "target", Os::Windows),
+                Arc::new(oink_routing::SimpleLayout::new()),
+            );
+            let session = match &router.input_opening(true)[2] {
+                Packet::Control(ControlMsg::FocusState {
+                    session: Some(session), ..
+                }) => *session,
+                _ => unreachable!(),
+            };
+            router.set_peer_os(source.device_id, Os::Windows, 0);
+            router.attach_input(source, [2; 16], true, false, Default::default(), 0);
+            router.set_peer_scoped_shortcuts(source.device_id, true);
+            router.input_message(
+                source.device_id,
+                Packet::Control(ControlMsg::FocusState {
+                    epoch: 7,
+                    holder: target.device_id,
+                    scope: Some(oink_routing::control::FocusScope {
+                        members: vec![(target.device_id, session), (source.device_id, [2; 16])],
+                    }),
+                    session: Some([2; 16]),
+                    lock_state: None,
+                }),
+                0,
+            );
+            router.drain_outputs();
+            router.input_message(
+                source.device_id,
+                Packet::Control(ControlMsg::ScopedShortcut(ShortcutRequest {
+                    source,
+                    target,
+                    source_instance: [2; 16],
+                    target_instance: session,
+                    id: 1,
+                    action: NativeShortcutAction::LockScreen,
+                })),
+                1,
+            );
+            let permit = router
+                .drain_outputs()
+                .into_iter()
+                .find_map(|output| match output {
+                    Output::ExecuteShortcut { permit, .. } => Some(permit),
+                    _ => None,
+                })
+                .unwrap();
+            if revoked {
+                router.set_paused(true);
+                router.drain_outputs();
+            }
+            let backend = Arc::new(oink_test_support::input::FakeInput::new());
+            let handle = start_with_backend(backend.clone(), Box::new(|_| {})).unwrap();
+            for pressed in [true, false] {
+                handle.push(InjectItem::Inject {
+                    event: InjectEvent::Key {
+                        code: KeyCode::LEFT_CTRL,
+                        pressed,
+                    },
+                    from: Some(source.device_id),
+                });
+            }
+            for _ in 0..2 {
+                handle.push(InjectItem::Shortcut {
+                    action: NativeShortcutAction::LockScreen,
+                    permit: permit.clone(),
+                });
+            }
+            let ack = Arc::new(AtomicU8::new(0));
+            handle.push(InjectItem::OwnerFence {
+                state: ack.clone(),
+                failures: Arc::new(AtomicU64::new(0)),
+                expect_released: true,
+            });
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while ack.load(Ordering::Acquire) == 0 {
+                assert!(Instant::now() < deadline, "native worker did not reach fence");
+                std::thread::yield_now();
+            }
+            assert_eq!(
+                backend.shortcuts(),
+                if revoked {
+                    vec![]
+                } else {
+                    vec![(2, NativeShortcutAction::LockScreen)]
+                }
+            );
+            drop(handle);
+        }
+    }
+
     #[test]
     fn local_unlock_pause_discards_buffered_keys_cleans_held_and_stops_local_typing() {
         use super::*;
