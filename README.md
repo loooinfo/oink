@@ -15,22 +15,22 @@ Oink, short for "Oink Is Not only a KVM", is modern software that builds a peer-
 
 This is a **modified personal fork** of [oinkvm/oink](https://github.com/oinkvm/oink), maintained by [loooinfo](https://github.com/loooinfo). It is not an official upstream release. Original Oink attribution and licenses are retained.
 
-Comparison base: [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09), upstream stable **0.3.7**. Personal test release: **0.3.9**. Differences reviewed on 2026-12-14.
+Comparison base: [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09), upstream stable **0.3.7**. Personal test release: **0.3.8**. Differences reviewed on 2026-12-14.
 
 - **[Added]** [Shortcut actions by scope](docs/scoped-shortcuts.md): Show Desktop, Lock Screen, and separate Windows/macOS custom chords, targeting the pointer's device, all available devices, or selected devices. Local inclusion is configurable; presets default to off.
 - **[Revised]** Fix recording admission, draft preservation, permit reclamation, and keyboard-state side effects; see the [audit report](docs/scoped-shortcuts-audit.md).
-- **[Fixed in 0.3.9]** Declare shortcut capabilities in the actual connection profile so remote devices execute shared actions. Upgrade every participating device and reconnect.
-- **[Added in 0.3.9]** Accept shared shortcut actions from other devices, enabled by default and saved on each device. Action cards now separate headings from trigger and scope fields.
+- **[Fixed in 0.3.8]** Declare shortcut capabilities in the actual connection profile so remote devices execute shared actions. Upgrade every participating device and reconnect.
+- **[Added in 0.3.8]** Accept shared shortcut actions from other devices, enabled by default and saved on each device. Action cards now separate headings from trigger and scope fields.
 - **[Revised]** Disable upstream automatic updates in personal source builds and release packages. Download links point to this fork; upgrades are manual.
 - **[Added]** Windows x64 test releases with a bilingual [CHANGELOG](CHANGELOG.md), matching source, SHA-256 checksums, and `BUILD_INFO.json`.
 
-Versions take the higher of the latest upstream stable version and the previous personal release, then add **0.0.1**. This release provides an unsigned Windows x64 MSI. macOS functionality is retained, but no macOS installer is provided in this release. Devices need a supporting version to participate in shortcut actions; older versions can still share input and skip these actions.
+The personal version is the upstream stable version plus **0.0.1**. Further fixes keep this version and increase the build number; this revision is **0.3.8 / build 308002** (tag `v0.3.8-r2`). This release provides an unsigned Windows x64 MSI. macOS functionality is retained, but no macOS installer is provided in this release. Devices need a supporting version to participate in shortcut actions; older versions can still share input and skip these actions.
 
 ## Install
 
 Get installers and matching source from [GitHub Releases](https://github.com/loooinfo/oink/releases).
 
-Download `Oink-0.3.9-windows-x64.msi`, quit Oink, and run the installer on each participating Windows device. Enable the desired presets under Settings → Shortcuts and follow the [manual test steps](docs/scoped-shortcuts.md#实机验证). Download future updates from this fork. The source ZIP matches the installer commit; use `SHA256SUMS` and `BUILD_INFO.json` to check provenance.
+Download `Oink-0.3.8-windows-x64.msi`, quit Oink, and run the installer on each participating Windows device. Enable the desired presets under Settings → Shortcuts and follow the [manual test steps](docs/scoped-shortcuts.md#实机验证). Download future updates from this fork. The source ZIP matches the installer commit; use `SHA256SUMS` and `BUILD_INFO.json` to check provenance.
 
 Supported operating systems and versions:
 

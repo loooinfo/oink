@@ -19,9 +19,9 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def verify_record(record, directory, version, tree):
+def verify_record(record, directory, version, tree, sequence=1):
     if (record.get('schema') != 1 or record.get('version') != version
-            or record.get('build') != encode_build(version, 1)
+            or record.get('build') != encode_build(version, sequence)
             or record.get('architecture') != 'x64'
             or record.get('source_tree_sha256') != tree
             or record.get('signing') != 'unsigned'
@@ -39,12 +39,15 @@ def verify_record(record, directory, version, tree):
     return path
 
 
-def assemble(packages, output):
+def assemble(packages, output, tag=None, sequence=1):
     if output.exists():
         raise ValueError('Choose a fresh release output directory')
     version = IDENTITY['version']
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    tag = f'v{version}'
+    encode_build(version, sequence)
+    tag = tag or f'v{version}'
+    if tag not in (f'v{version}', f'v{version}-r{sequence}'):
+        raise ValueError('Release tag must match the version and build sequence')
     tagged = subprocess.check_output(['git', 'rev-parse', f'{tag}^{{commit}}'], cwd=ROOT, text=True).strip()
     if tagged != commit:
         raise ValueError('Release tag must point to this checkout')
@@ -58,7 +61,7 @@ def assemble(packages, output):
         raise ValueError('Expected one completed Windows package')
     record = json.loads(records[0].read_text())
     tree = source_tree_sha256(ROOT)
-    msi = verify_record(record, records[0].parent, version, tree)
+    msi = verify_record(record, records[0].parent, version, tree, sequence)
     output.mkdir(parents=True)
     shutil.copy2(msi, output / msi.name)
     shutil.copy2(records[0], output / 'release-windows.json')
@@ -83,5 +86,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--packages', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--tag', help='Version tag, optionally with -rN for a rebuild')
+    parser.add_argument('--sequence', type=int, default=1)
     args = parser.parse_args()
-    assemble(args.packages.resolve(), args.output.resolve())
+    assemble(args.packages.resolve(), args.output.resolve(), args.tag, args.sequence)

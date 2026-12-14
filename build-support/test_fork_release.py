@@ -8,6 +8,23 @@ from identity import encode_build
 
 
 class PersonalReleaseTests(unittest.TestCase):
+    def test_revision_two_requires_matching_build_sequence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            path = directory / 'Oink-0.3.8-windows-x64.msi'
+            path.write_bytes(b'verified revision two package')
+            record = {'schema': 1, 'version': '0.3.8', 'build': encode_build('0.3.8', 2),
+                      'architecture': 'x64', 'source_tree_sha256': 'a' * 64,
+                      'signing': 'unsigned', 'update_test_feed': None, 'update_test_fail_health': False,
+                      'artifacts': [{'name': path.name, 'size': path.stat().st_size,
+                                     'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}]}
+            self.assertEqual(verify_record(record, directory, '0.3.8', 'a' * 64, 2), path)
+            with self.assertRaises(ValueError):
+                verify_record(record, directory, '0.3.8', 'a' * 64)
+            with self.assertRaises(ValueError):
+                verify_record({**record, 'build': encode_build('0.3.8', 1)},
+                              directory, '0.3.8', 'a' * 64, 2)
+
     def test_package_tampering_wrong_version_and_unexpected_artifacts_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

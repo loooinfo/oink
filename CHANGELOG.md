@@ -2,7 +2,7 @@
 
 Personal fork release notes, newest first, in English and Simplified Chinese. Upstream: [oinkvm/oink](https://github.com/oinkvm/oink). This is a modified personal build, not an official upstream release.
 
-## 0.3.9
+## 0.3.8 — 修复构建 2 / Revision 2 (2026-12-14)
 
 ### English
 
@@ -10,7 +10,7 @@ Personal fork release notes, newest first, in English and Simplified Chinese. Up
 - **[Added]** “Accept shared shortcut actions from other devices”, enabled by default and saved immediately on this device. Disabling it rejects remote actions and revokes queued remote requests; local actions and outgoing requests remain available. The choice survives restart.
 - **[Revised]** Separate action headings and enable switches from trigger/scope fields with a dedicated card header, theme backgrounds, and visible borders.
 - **[Revised]** Preserve unsaved shortcut rules when changing receiving permission; report failed permission saves for retry. Add routing, application-profile, API, persistence, and settings regressions.
-- Windows x64 unsigned MSI, matching source, and checksums. Upgrade from 0.3.8 to 0.3.9; upstream automatic updates remain disabled. Test multi-device desktop/lock behavior on real machines.
+- Windows x64 unsigned MSI, matching source, and checksums. Version remains 0.3.8; build increases from 308001 to 308002; upstream automatic updates remain disabled. Test multi-device desktop/lock behavior on real machines.
 
 ### 简体中文
 
@@ -18,9 +18,9 @@ Personal fork release notes, newest first, in English and Simplified Chinese. Up
 - **[新增]** “接受其他设备共享快捷动作”开关，默认开启，修改后立即在本机保存。关闭时拒绝远端动作并撤销排队中的远端请求；本机动作和向其他设备发送动作仍可使用，重启保留开关状态。
 - **[修订]** 动作名称和启用开关使用独立卡片标题栏，通过主题背景和边框与触发键、作用范围等配置区分层级。
 - **[修订]** 修改接收开关保留未保存规则，保存失败显示错误并可重试；补充路由、应用能力、API、重启保留和设置页回归。
-- 提供 Windows x64 未签名 MSI、匹配源码和校验值。从 0.3.8 升级到 0.3.9，上游自动更新仍关闭；多机桌面和锁屏实际效果需实机测试。
+- 提供 Windows x64 未签名 MSI、匹配源码和校验值。版本保持 0.3.8，构建号从 308001 升至 308002，上游自动更新仍关闭；多机桌面和锁屏实际效果需实机测试。
 
-## 0.3.8
+## 0.3.8 — 初始构建 / Initial build (2026-12-12)
 
 ### English
 
