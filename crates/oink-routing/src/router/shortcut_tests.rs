@@ -677,3 +677,21 @@ fn recording_masks_alt_or_win_pressed_before_admission_and_preserves_their_relea
     assert_eq!(key(&mut r, D, false, 4), Disposition::Swallow);
     assert_eq!(key(&mut r, KeyCode::LEFT_GUI, false, 5), Disposition::Pass);
 }
+
+#[test]
+fn recording_ignores_fn_helper_and_records_the_function_key() {
+    let mut r = router(A, Os::MacOS);
+    r.holder = A;
+    r.claim = A;
+    r.record_scoped_shortcut("capture".into(), true, 0);
+    assert_eq!(key(&mut r, KeyCode::APPLE_FN, true, 1), Disposition::Swallow);
+    assert!(r.drain_outputs().is_empty());
+    let f11 = crate::hotkey::key_code("F11").unwrap();
+    assert_eq!(key(&mut r, f11, true, 2), Disposition::Swallow);
+    assert!(r.drain_outputs().iter().any(|o| matches!(o,
+        Output::Status(StatusEvent::KeyboardShortcutRecorded { keys, .. }) if keys==&["F11"])));
+    r.record_scoped_shortcut("capture".into(), false, 3);
+    assert_eq!(key(&mut r, f11, false, 4), Disposition::Swallow);
+    assert_eq!(key(&mut r, KeyCode::APPLE_FN, false, 5), Disposition::Swallow);
+    assert!(r.keys.is_empty());
+}

@@ -114,7 +114,7 @@ impl Router {
             return Some(Disposition::Swallow);
         }
         self.shortcuts.recorded_keys.insert(code);
-        if !code.is_modifier() && !recording.completed {
+        if !code.is_modifier() && code != KeyCode::APPLE_FN && !recording.completed {
             let held = Mods::held(recording.held.iter().copied());
             let mut keys: Vec<String> = [
                 (Mods::CTRL, "Ctrl"),
