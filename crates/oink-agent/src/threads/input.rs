@@ -137,7 +137,8 @@ pub enum InputCommand {
     RecordScopedShortcut {
         token: String,
         active: bool,
-        reply: std::sync::mpsc::SyncSender<()>,
+        deadline: std::time::Instant,
+        reply: std::sync::mpsc::SyncSender<bool>,
     },
     EventFrequency(oink_display::layout::EventFrequency),
     /// Explicit recording start/save snapshot; no periodic input-owner work.

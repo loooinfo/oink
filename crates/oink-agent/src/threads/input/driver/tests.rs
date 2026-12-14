@@ -3536,3 +3536,81 @@ fn only_injected_remote_captured_input_marks_keyboard_mouse_use() {
     // Untimed input is never a peer's capture (router-made releases and syncs).
     assert!(captured(|| h.driver.message(peer(), Message::Input(key(false)))).is_empty());
 }
+
+#[test]
+fn scoped_shortcut_recording_requires_a_live_capture_and_unexpired_command() {
+    let mut h = Harness::new();
+    h.driver.capture_initialized = true;
+    h.driver.capture_available(true);
+    for (token, active, expired, expected) in [
+        ("live", true, false, true),
+        ("expired", true, true, false),
+        ("old", false, true, true),
+    ] {
+        let (reply, result) = mpsc::sync_channel(1);
+        let deadline = if expired {
+            Instant::now() - Duration::from_secs(1)
+        } else {
+            Instant::now() + Duration::from_secs(1)
+        };
+        h.driver.command(InputCommand::RecordScopedShortcut {
+            token: token.into(),
+            active,
+            deadline,
+            reply,
+        });
+        assert_eq!(result.try_recv().unwrap(), expected);
+    }
+    let event = oink_foundation::input::CapturedEvent {
+        event: oink_foundation::input::InputEvent::Key {
+            code: oink_foundation::input::KeyCode::keyboard(0x07),
+            pressed: true,
+        },
+        physical: true,
+        source: oink_foundation::input::SourceKind::Keyboard,
+        time_us: 0,
+        cursor: None,
+    };
+    h.driver.adapter.router_mut().on_local_event(&event, 0);
+    assert!(h.driver.adapter.router_mut().drain_outputs().iter().any(|o| matches!(o,
+        oink_routing::Output::Status(oink_routing::StatusEvent::KeyboardShortcutRecorded { token, .. }) if token=="live")));
+    h.driver.capture_available(false);
+    let (reply, result) = mpsc::sync_channel(1);
+    h.driver.command(InputCommand::RecordScopedShortcut {
+        token: "offline".into(),
+        active: true,
+        deadline: Instant::now() + Duration::from_secs(1),
+        reply,
+    });
+    assert!(!result.try_recv().unwrap());
+}
+
+#[test]
+fn scoped_shortcut_recording_cancels_if_the_ack_receiver_disappears() {
+    let mut h = Harness::new();
+    h.driver.capture_initialized = true;
+    h.driver.capture_available(true);
+    let (reply, result) = mpsc::sync_channel(1);
+    drop(result);
+    h.driver.command(InputCommand::RecordScopedShortcut {
+        token: "abandoned".into(),
+        active: true,
+        deadline: Instant::now() + Duration::from_secs(1),
+        reply,
+    });
+    let event = oink_foundation::input::CapturedEvent {
+        event: oink_foundation::input::InputEvent::Key {
+            code: oink_foundation::input::KeyCode::keyboard(0x07),
+            pressed: true,
+        },
+        physical: true,
+        source: oink_foundation::input::SourceKind::Keyboard,
+        time_us: 0,
+        cursor: None,
+    };
+    h.driver.adapter.router_mut().on_local_event(&event, 0);
+    assert!(!h.driver.adapter.router_mut().drain_outputs().iter().any(|o| matches!(
+        o,
+        oink_routing::Output::Status(oink_routing::StatusEvent::KeyboardShortcutRecorded { .. })
+    )));
+}

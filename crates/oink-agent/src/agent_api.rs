@@ -1392,11 +1392,29 @@ impl AgentApi for Node {
             return Err(invalid("Invalid recording token"));
         }
         let (reply, result) = std::sync::mpsc::sync_channel(1);
-        self.input_thread()?
-            .send(crate::threads::input::InputCommand::RecordScopedShortcut { token, active, reply });
-        result
-            .recv_timeout(std::time::Duration::from_secs(2))
-            .map_err(|_| unavailable("input owner did not acknowledge shortcut recording"))
+        let input = self.input_thread()?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        input.send(crate::threads::input::InputCommand::RecordScopedShortcut {
+            token: token.clone(),
+            active,
+            deadline,
+            reply: reply.clone(),
+        });
+        match result.recv_timeout(std::time::Duration::from_secs(2)) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(unavailable("keyboard capture is unavailable")),
+            Err(_) => {
+                // Close an admission that raced the timeout; a stale queued start
+                // also checks its deadline before changing the router.
+                input.send(crate::threads::input::InputCommand::RecordScopedShortcut {
+                    token,
+                    active: false,
+                    deadline,
+                    reply,
+                });
+                Err(unavailable("input owner did not acknowledge shortcut recording"))
+            }
+        }
     }
     fn input_settings(&self) -> ApiResult<InputSettings> {
         Ok(input_settings(self))

@@ -167,11 +167,10 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
     label: string;
 }) {
     const [recording, setRecording] = useState(false);
-    const [armed, setArmed] = useState(false);
     const [mods, setMods] = useState<string[]>([]);
     const [pointer, setPointer] = useState(false);
-    const callbacks = useRef({onChange, onReject, singleKey});
-    callbacks.current = {onChange, onReject, singleKey};
+    const callbacks = useRef({onChange, onReject, singleKey, clearable, allowUnmodified});
+    callbacks.current = {onChange, onReject, singleKey, clearable, allowUnmodified};
     useEffect(() => {
         if (disabled) { setRecording(false); setMods([]); return; }
         if (!recording) return;
@@ -179,11 +178,32 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
         const token = crypto.randomUUID();
         let cancelled = false;
         if (keyboardOnly) {
-            // Register suppression before accepting a chord. No mouse capture is needed.
-            const started = call('record_scoped_shortcut', {token, active:true});
-            void started.then(() => {
-                if (!cancelled) setArmed(true);
-            }).catch(() => {
+            let unsubscribe: (() => void) | undefined;
+            // Subscribe before admission: the native hook swallows system and
+            // Oink hotkeys that never reach the webview's DOM event handlers.
+            const started = onAgentEvent(event => {
+                if (cancelled || event.type !== 'keyboard_shortcut_recorded' || event.data.token !== token) return;
+                const keys = event.data.keys.map(key => key === 'Ctrl' ? 'Control' : key);
+                const main = keys.at(-1);
+                const modified = keys.length > 1;
+                setRecording(false);
+                setMods([]);
+                if (!modified && (main === 'Escape' || main === 'Tab')) return;
+                if (!modified && main === 'Backspace' && callbacks.current.clearable) {
+                    callbacks.current.onChange('');
+                } else if (!main || main.startsWith('Unsupported(')) {
+                    callbacks.current.onReject(tr('无法录制快捷动作'));
+                } else if (!modified && !callbacks.current.allowUnmodified) {
+                    callbacks.current.onReject(tr('至少要带一个修饰键'));
+                } else {
+                    callbacks.current.onChange(keys.join('+'));
+                }
+            }).then(unlisten => {
+                unsubscribe = unlisten;
+                if (cancelled) { unlisten(); return; }
+                return call('record_scoped_shortcut', {token, active:true});
+            });
+            void started.catch(() => {
                 if (!cancelled) {
                     setRecording(false);
                     setMods([]);
@@ -193,7 +213,8 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
             return () => {
                 cancelled = true;
                 clearTimeout(timeout);
-                // Preserve ordering even if the start RPC is still in flight.
+                unsubscribe?.();
+                // Preserve ordering if subscription/admission is still in flight.
                 void started.catch(() => {}).then(() => call('record_scoped_shortcut', {token, active:false})).catch(() => {});
             };
         }
@@ -225,7 +246,6 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
     const stop = () => { setRecording(false); setMods([]); };
     const start = () => { if (!disabled && !recording) {
         setRecording(true);
-        setArmed(false);
         setMods([]);
     } };
     const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -238,7 +258,7 @@ export function ShortcutRecorder({ platform, value, onChange, onReject, disabled
             }
             return;
         }
-        if (keyboardOnly && !armed) { e.preventDefault(); return; }
+        if (keyboardOnly) { e.preventDefault(); return; }
         if (!singleKey && e.key === 'Tab' && (!keyboardOnly || !heldMods(e).length)) {
             stop();
             return;

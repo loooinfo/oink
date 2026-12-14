@@ -1,73 +1,135 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-zh-CN-dark.png">
-    <img alt="Oink — Oink Is Not only a KVM。你的电脑，合而为一" src=".github/assets/banner-zh-CN-light.png" width="860">
-  </picture>
+  <img src="apps/oink/src-tauri/icons/icon.png" width="72" height="72" alt="Oink icon">
 </p>
 
-# Oink — 个人自用复刻
+<h1 align="center">Oink</h1>
 
-[English](README.md) | **简体中文** | [日本語](README.ja.md) | [한국어](README.ko.md)
+<p align="center"><b>自用复刻分支 · Personal fork</b></p>
 
-Oink 是 Oink Is Not only a KVM 的缩写，是一款在多台 Windows 和 Mac 设备间建立对等共享网络的现代软件。同时使用任何设备的键盘、鼠标、触摸板操控任意邻近设备，保持统一、原生的操作手感；将多台设备的音频通过连接至一台设备的扬声器或耳机播放；支持剪贴板共享和跨设备拖拽；支持局域网设备自动发现；默认加密传输。
+<p align="center">
+  基于 <a href="https://github.com/oinkvm/oink">oinkvm/oink</a> 的个人自用分支，让多台 Windows / Mac 共享键鼠、音频与剪贴板。<br>
+  A personal fork of <a href="https://github.com/oinkvm/oink">oinkvm/oink</a> for sharing input, audio and clipboard across Windows and Mac computers.
+</p>
 
-独立的[共享快捷键](docs/scoped-shortcuts.md)设置支持最多 5 组全自定义映射，可命名并分别设置触发键、Windows/macOS 执行键和作用范围。默认仅提供一个关闭的“显示桌面”示例，可编辑或删除；Windows 执行 Win+D，再触发即可恢复窗口。
+<p align="center">
+  <a href="https://github.com/loooinfo/oink/releases"><img src="https://img.shields.io/github/v/release/loooinfo/oink?include_prereleases&amp;label=release&amp;color=2563eb" alt="Personal test release"></a>
+  <a href="https://github.com/loooinfo/oink/tree/main"><img src="https://img.shields.io/badge/branch-main-16a34a" alt="Default branch: main"></a>
+  <img src="https://img.shields.io/badge/updates-manual-64748b" alt="Manual updates">
+</p>
 
-## 关于本复刻
+<p align="center">
+  <a href="https://github.com/loooinfo/oink/releases">下载 / Downloads</a> ·
+  <a href="CHANGELOG.md">更新记录 / Changelog</a> ·
+  <a href="docs/scoped-shortcuts.md">使用说明 / Guide</a> ·
+  <a href="https://github.com/oinkvm/oink">上游 / Upstream</a>
+</p>
 
-本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的**个人自用修改版**，由 [loooinfo](https://github.com/loooinfo) 维护。不是上游官方发行版，保留 Oink 原项目署名和许可证。
+<p align="center">
+  English / 简体中文 · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
+</p>
 
-上游比较基准：[`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**；本复刻测试版 **0.3.8**。差异核对日期：2026-12-14。
+---
 
-- **[新增]** [共享快捷键](docs/scoped-shortcuts.md)：最多 5 组全自定义、可命名的快捷键映射，Windows/macOS 分别设置执行键；支持指针所在设备、全部可用设备、指定设备及包含本机开关。仅保留可编辑、可删除的“显示桌面”示例，默认关闭。
-- **[修订]** 修复快捷动作录制、草稿保留、许可回收和按键状态副作用，详见 [审计报告](docs/scoped-shortcuts-audit.md)。
-- **[0.3.8 修复]** 补齐实际连接的快捷动作能力声明，解决仅本机执行的问题；所有参与设备都需升级并重新连接。
-- **[0.3.8 新增]** 默认开启“接受其他设备共享快捷动作”，各设备独立保存；独立设置章节使用可折叠映射卡片，配色适配原有浅色与深色主题。
-- **[修订]** 自用源码与发行包关闭上游自动更新，下载入口指向本复刻；采用手动升级。
-- **[新增]** Windows x64 测试发行流程、双语 [CHANGELOG](CHANGELOG.md)、匹配源码、SHA-256 校验和 `BUILD_INFO.json`。
+## 关于本仓库 · About
 
-版本固定为上游正式版加 **0.0.1**。后续修复保持版本号，通过构建号区分；本次为 **0.3.8 / 构建 308003**（标签 `v0.3.8-r3`）。本次提供 Windows x64 未签名 MSI；macOS 功能保留，但本次不提供 macOS 安装包。所有参与新快捷动作的机器都需要支持该功能的版本；旧版仍可共享输入，但会跳过新动作。
+本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含自用功能和修复，发布包为个人修改测试版。
 
-## 安装
+This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch contains the additions and fixes below. Packages are modified personal test releases.
 
-从 [GitHub Releases](https://github.com/loooinfo/oink/releases) 下载安装包和对应的源码。
+> **对比基准 / Comparison base:** 上游提交 [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**。<br>
+> Upstream commit `3e663a6`, stable version **0.3.7**.
 
-下载 `Oink-0.3.8-windows-x64.msi`，退出现有 Oink 后运行安装程序；所有参与动作的 Windows 设备均安装此版。在设置 → 共享快捷键中配置并启用映射，再按[实机步骤](docs/scoped-shortcuts.md#实机验证)测试。升级以后请从本复刻重新下载安装包。发行附件中的源码 ZIP 与安装包来自同一提交，`SHA256SUMS` 和 `BUILD_INFO.json` 可核对来源。
+> **差异核对 / Reviewed:** 2026-12-14。以下列出相对该上游基准的新增与修订。<br>
+> Additions and fixes relative to this upstream base are listed below.
 
-支持的操作系统和版本：
+## ✨ 新增功能 · Added
 
-- **Mac**：Apple 芯片（arm64），macOS 14.2 及以上；Intel（x64），macOS 14.2 及以上（未经测试）
-- **Windows**：x64，Windows 10 1809（build 17763）及以上，或 Windows 11。22H2 之前的 Windows 10 版本未经测试。Windows 10 LTSC（如 LTSC 2019 / LTSC 2021）不自带 WebView2 Runtime，请先安装 Microsoft Edge WebView2 Runtime（Evergreen）：https://developer.microsoft.com/microsoft-edge/webview2/
+- **共享快捷键 · Shared shortcuts**<br>
+  最多 5 组可命名的自定义映射，分别设置本机触发键与 Windows / macOS 执行键。作用范围可选指针所在设备、全部可用设备或指定设备，并可选择包含本机。松开触发键后，各目标设备执行一次。<br>
+  Up to five named mappings with separate local triggers and Windows / macOS execution chords. Target the pointer's device, all available devices or selected devices, with optional local inclusion. Each target executes once after the trigger is released.
 
-如果 SmartScreen 提示“Windows 已保护你的电脑”，仅在出现相应选项时点击 **更多信息 → 仍要运行**。UAC 可能显示发布者未知。
+- **可编辑的显示桌面示例 · Editable Show Desktop example**<br>
+  默认只提供一组关闭的示例：Ctrl+Alt+Shift+D → Windows Win+D / macOS F11。可以修改、改名或删除；Windows 再次触发恢复窗口。macOS 执行键可按系统实际配置调整。<br>
+  One disabled example: Ctrl+Alt+Shift+D → Windows Win+D / macOS F11. Edit, rename or delete it like any other mapping. Trigger again to restore Windows windows; adapt the macOS chord to the system's settings.
 
-### 赞助
+- **独立设置与接收开关 · Dedicated settings and receiving control**<br>
+  “设置 → 共享快捷键”使用浅色 / 深色主题、编号折叠卡片和触发到执行的配置布局。“接受其他设备共享快捷动作”默认开启，每台设备独立保存。<br>
+  Settings → Shared Shortcuts uses light / dark themes, numbered collapsible cards and trigger-to-execution panels. Receiving shared shortcut actions is enabled by default and saved separately on each device.
 
-以下为上游作者的赞助入口。如果这个项目帮助到了你，可以考虑支持上游作者的 AI 订阅费用。这些 Token 会让 Oink 发展得更好。
+## 🔧 修订内容 · Revised
+
+- **原生快捷键录制 · Native shortcut recording**<br>
+  录制触发键和设备组执行键时，在原生输入入口拦截按键，避免 Win+D、Alt+Tab 或已启用的 Oink 快捷键抢先执行。取消、超时和松键后正确恢复；旧录制请求不能取消新的录制。<br>
+  Capture trigger and execution chords at the native input entry point so Win+D, Alt+Tab and enabled Oink shortcuts can be recorded. Restore normal input after cancellation, timeout and key release; stale requests cannot cancel a newer recorder.
+
+- **跨设备执行与配置保留 · Remote execution and configuration preservation**<br>
+  补齐实际连接中的功能协商，修复仅本机执行；保留未保存的编辑，修复规则和目标列表保存时的重复、删除恢复问题。旧显示桌面 / 锁屏规则转成可编辑组合键，并保留原配置。<br>
+  Fix the actual capability handshake so supported peers execute shared actions. Preserve unsaved edits and prevent duplicate rules, duplicate targets and deleted rules reappearing. Convert legacy Show Desktop / Lock Screen rules to editable chords while preserving their settings.
+
+- **执行与录制状态保护 · Execution and recording state**<br>
+  校验连接实例与重复请求；关闭接收时撤销排队的远端动作。执行组合键不改写其他来源按住的键；目标键盘仍忙时短暂等待后跳过。录制启动失败或确认超时后清理捕获状态。详情见[审计报告](docs/scoped-shortcuts-audit.md)。<br>
+  Validate connection instances and duplicate requests, and revoke queued remote actions when receiving is disabled. Preserve keys held by other sources and skip execution if the target remains busy. Clean up recording after failed or timed-out admission. See the [audit report](docs/scoped-shortcuts-audit.md).
+
+- **手动更新 · Manual updates**<br>
+  自用源码和发布包关闭上游自动更新，下载入口统一指向本仓库 Releases。<br>
+  Upstream automatic updates are disabled in personal source builds and packages. Downloads point to this fork's Releases.
+
+## 下载与更新 · Downloads & updates
+
+**Windows x64 安装版：** 从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 选择最新测试修订，下载 `Oink-0.3.8-windows-x64.msi`。每台参与设备退出 Oink 后直接运行 MSI 升级，启动并重新连接。在键盘所在设备配置映射，接收端保持接收开关开启即可。
+
+**Windows x64 installer:** Select the newest test revision in [this fork's Releases](https://github.com/loooinfo/oink/releases), download `Oink-0.3.8-windows-x64.msi`, quit Oink and run the installer on each participating device. Restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
+
+本分支版本固定为 **上游正式版 + `0.0.1`**。当前为 **0.3.7 → 0.3.8**；后续修复继续使用 0.3.8，通过构建号和 `-rN` 标签区分。本轮为 **构建 308004 / `v0.3.8-r4`**，后续更新请手动下载。
+
+The fork version is **upstream stable + `0.0.1`**: currently **0.3.7 → 0.3.8**. Further fixes keep 0.3.8 and increment the build number and `-rN` tag. This revision is **build 308004 / `v0.3.8-r4`**. Download updates manually.
+
+当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行不提供 macOS 安装包。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
+
+This release provides an unsigned Windows x64 MSI, matching source and checksums. macOS functionality is retained; this release includes no macOS installer. Devices need a supporting version and a fresh connection to participate in shared actions; older devices skip them.
+
+<details>
+<summary><b>版本说明与校验 / Release notes & checksums</b></summary>
+
+各版本变更见 [CHANGELOG](CHANGELOG.md) 与 [Releases](https://github.com/loooinfo/oink/releases)。`SHA256SUMS` 用于校验附件；`BUILD_INFO.json` 记录源码提交、上游基准、构建号及验证信息，源码 ZIP 与安装包对应。
+
+See the [changelog](CHANGELOG.md) and [Releases](https://github.com/loooinfo/oink/releases) for version-specific changes. `SHA256SUMS` checks the assets; `BUILD_INFO.json` records the source commit, upstream base, build and verification details. The source ZIP matches the installer.
+
+自动化及交叉编译验证不等于真实 Windows / macOS 桌面或多机实测。测试步骤见[使用说明](docs/scoped-shortcuts.md#实机验证)。
+
+Automated and cross-compilation checks do not replace native desktop or multi-device testing. See the [manual test guide](docs/scoped-shortcuts.md#实机验证).
+
+</details>
+
+<details>
+<summary><b>上游功能与系统要求 / Upstream features & system requirements</b></summary>
+
+Oink 是 “Oink Is Not only a KVM” 的缩写，使用对等网络共享键盘、鼠标和触摸板，同时支持共享音频、剪贴板、跨设备拖拽与局域网发现，通信默认加密。任意设备的键鼠都能控制其他设备，无需指定固定控制端。Oink 使用自己的协议，与 Deskflow 等其他 KVM 不兼容。
+
+Oink means “Oink Is Not only a KVM”. It shares keyboard, mouse and trackpad through a peer-to-peer network, with shared audio, clipboard, drag and drop and local discovery. Traffic is encrypted by default. Any device's input can control another without a fixed controller. Oink uses its own protocol and is incompatible with Deskflow and other KVMs.
+
+- **Windows:** x64，Windows 10 1809（17763）或更新 / Windows 11；Windows 10 22H2 之前版本未测试。Windows LTSC 需先安装 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。<br>
+  x64, Windows 10 1809 (17763) or later / Windows 11. Windows 10 versions before 22H2 are untested. Install WebView2 Runtime first on Windows LTSC.
+- **Mac:** Apple silicon arm64，macOS 14.2+；Intel x64 未测试。Windows 触摸板未测试。<br>
+  Apple silicon arm64, macOS 14.2+. Intel x64 and Windows trackpads are untested.
+
+</details>
+
+<details>
+<summary><b>原项目与支持 / Original project & support</b></summary>
+
+原项目及作者信息见 [oinkvm/oink](https://github.com/oinkvm/oink)。上游建议反馈时包含设备环境、诊断数据、复现步骤与调查结论；参与上游贡献前请阅读其最新说明。
+
+See [oinkvm/oink](https://github.com/oinkvm/oink) for the original project and author. Upstream requests device details, diagnostics, reproduction steps and investigation results. Read its current contribution instructions before contributing.
+
+以下赞助链接属于原作者 / The following sponsorship link belongs to the upstream author:
 
 <a href="https://ko-fi.com/hachiwii"><img alt="Ko-fi" src="https://ko-fi.com/img/githubbutton_sm.svg" height="36"></a>
 
-## 贡献
+</details>
 
-本项目不接受没有上下文的 PR，因为没有人能对代码进行 Review。欢迎通过 [Issues](https://github.com/oinkvm/oink/issues) 提交一切问题反馈和功能请求，在反馈问题时，最好能带上你的设备环境、诊断数据、复现流程和 AI 排查结论。在真实环境中使用和反馈是对该项目的最大贡献。
+---
 
-## 常见问题
+原项目与作者信息：[上游仓库](https://github.com/oinkvm/oink) · [GPL-3.0-only](LICENSE) · [附加条款 / Additional terms](LICENSE-ADDITIONAL-TERMS.md)。本仓库保留原作者署名与许可声明，并标明自用修改。
 
-**Oink 是基于 Deskflow 或兼容 Deskflow 的吗？**\
-不是。Oink 是完全从零开始的项目，使用自研的对等（非客户端-服务端）协议，不兼容其他软件 KVM。
-
-**必须指定一台设备为控制端吗？**\
-不必须。Oink 采用对等网络设计，连接在任何设备上的键鼠都可以用来控制其他设备。
-
-**支持共享触摸板手势吗？**\
-支持，但 Windows 触摸板未经过测试。
-
-**支持跨操作系统的剪贴板共享和跨设备拖拽吗？**\
-支持。剪贴板会在设备间自动同步，也可以直接将文字、图片、文件从一台设备拖拽到另一台设备，甚至直接拖进 Chrome 等应用内。
-
-**个人或商业使用 Oink 需要购买许可吗？**\
-不需要。Oink 是以 GPL-3.0-only（附带附加条款）发布的自由软件，可以用于任何个人或商业用途，无需申请额外许可。如果分发 Oink 或基于它修改的版本，必须以同一许可证提供完整源码，保留原作者署名和许可声明，并标明所做的修改；按附加条款，也不得以 Oink 的名义推广衍生产品。仅供自己使用的修改、不对外分发时，没有这些义务。
-
-## 许可证
-
-本项目以 [GPL-3.0-only](LICENSE) 许可证发布，并附有[附加条款](LICENSE-ADDITIONAL-TERMS.md)。
+Original project and attribution: [upstream](https://github.com/oinkvm/oink) · [GPL-3.0-only](LICENSE) · [additional terms](LICENSE-ADDITIONAL-TERMS.md). Original attribution and license notices are retained; personal modifications are identified.

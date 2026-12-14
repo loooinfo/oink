@@ -6,13 +6,13 @@ import { ScopedShortcuts, DEFAULT_SCOPED_SHORTCUTS, shortcutRulesError } from '.
 import type { ScopedShortcut } from '../api/types';
 import { setLanguage } from '../i18n';
 
-const backend = vi.hoisted(() => ({ call: vi.fn().mockResolvedValue(null), onAgentEvent: vi.fn() }));
+const backend = vi.hoisted(() => ({ call: vi.fn().mockResolvedValue(null), onAgentEvent: vi.fn(), handler: undefined as ((e: any) => void) | undefined }));
 vi.mock('../api/client', () => backend);
 beforeAll(() => {
     Object.defineProperty(window, 'matchMedia', { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
     vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 });
-beforeEach(() => { setLanguage('zh-Hans'); vi.clearAllMocks(); });
+beforeEach(() => { setLanguage('zh-Hans'); vi.clearAllMocks(); backend.onAgentEvent.mockImplementation(async handler => { backend.handler=handler; return () => { backend.handler=undefined; }; }); });
 afterEach(cleanup);
 
 const target = '02'.repeat(32);
@@ -26,7 +26,9 @@ async function record(label: string, event: Record<string, unknown>) {
     const button = screen.getByRole('button', { name: `${label}的快捷键` });
     fireEvent.click(button);
     await act(async () => {});
-    fireEvent.keyDown(button, event);
+    const start=backend.call.mock.calls.filter(([name,args])=>name==='record_scoped_shortcut' && args.active).at(-1)!;
+    const keys=[...(event.ctrlKey ? ['Ctrl'] : []),...(event.altKey ? ['Alt'] : []),...(event.shiftKey ? ['Shift'] : []),...(event.metaKey ? ['Meta'] : []),String(event.code).replace(/^Key|^Digit/,'')];
+    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token:start[1].token,keys}}));
 }
 
 it('saves a selected-device rule with an editable trigger and local exclusion', async () => {
@@ -43,7 +45,7 @@ it('saves a selected-device rule with an editable trigger and local exclusion', 
     expect(save.mock.calls[0][0][0]).toMatchObject({scope:'selected',include_self:false,devices:[target],enabled:true,keys:['Ctrl','Alt','J']});
     expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:true}));
     expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:false}));
-    expect(backend.onAgentEvent).not.toHaveBeenCalled();
+    expect(backend.onAgentEvent).toHaveBeenCalled();
 });
 
 it('records separate Windows and macOS execution chords, clears one platform and removes custom rules', async () => {

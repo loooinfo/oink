@@ -1,9 +1,9 @@
 {
   "severity": "normal",
   "notes": {
-    "zh-Hans": "共享快捷键改为最多 5 组全自定义映射，可命名、编辑和删除。默认仅保留可修改的显示桌面示例：Win+D 再触发恢复窗口。独立设置页适配浅色/深色主题，接收开关默认开启。所有参与设备升级到 0.3.8 构建 308003 后重新连接；从 loooinfo/oink Releases 手动升级。",
-    "en": "Shared Shortcuts now supports up to five fully customizable named mappings. The sole default is an editable Show Desktop example: Win+D toggles windows back on the next trigger. Dedicated themed settings section; receiving defaults on. Upgrade all devices to 0.3.8 build 308003 and reconnect; manual updates from loooinfo/oink Releases.",
-    "ja": "共有ショートカットを最大 5 組の自由な名前付きマッピングに変更。初期設定は編集可能なデスクトップ表示の例のみで、Win+D の再実行で復元します。独立した設定ページ、受信は初期状態で有効。全デバイスを 0.3.8 (build 308003) に手動更新して再接続してください。",
-    "ko": "공유 단축키를 최대 5개의 자유로운 이름 있는 매핑으로 변경했습니다. 기본값은 편집 가능한 바탕 화면 표시 예제 하나이며 Win+D를 다시 실행하면 복원됩니다. 독립 설정 페이지와 기본으로 켜진 수신 스위치. 모든 기기를 0.3.8 (build 308003)로 수동 업데이트하고 다시 연결하세요."
+    "zh-Hans": "修复自定义共享快捷键录制：Win+D、Alt+Tab 和已有 Oink 快捷键可由原生捕获录入，不再抢先执行。审计修复超时、松键和捕获状态问题，更新开发依赖。README 参考个人 finallyshell 复刻风格重写。版本保持 0.3.8，构建 308004；从 loooinfo/oink Releases 手动直接升级。",
+    "en": "Fix native shared shortcut recording for Win+D, Alt+Tab and existing Oink bindings. Audit fixes cover admission timeouts, release ownership and capture availability; update the development dependency. Redesign README following the personal finallyshell fork. Version stays 0.3.8, build 308004; upgrade manually from loooinfo/oink Releases.",
+    "ja": "Win+D、Alt+Tab、既存 Oink ショートカットの録音をネイティブ入力で修正。タイムアウト、キー解放、捕捉状態を監査・修正し、開発依存を更新。README を個人 finallyshell フォークの構成に変更。0.3.8 build 308004 を手動で更新してください。",
+    "ko": "Win+D, Alt+Tab 및 기존 Oink 단축키를 네이티브 입력으로 기록하도록 수정했습니다. 시간 초과, 키 해제 및 캡처 상태를 검토하고 수정했으며 개발 의존성을 업데이트했습니다. 개인 finallyshell 포크의 구성으로 README를 변경했습니다. 0.3.8 build 308004를 수동으로 업데이트하세요."
   }
 }

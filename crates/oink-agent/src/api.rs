@@ -1702,6 +1702,10 @@ impl From<oink_routing::GameModeStatus> for GameModeStatus {
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 #[allow(clippy::large_enum_variant)] // 只用于传递与序列化，装箱没有收益
 pub enum ApiEvent {
+    KeyboardShortcutRecorded {
+        token: String,
+        keys: Vec<String>,
+    },
     MouseShortcutRecorded {
         token: String,
         keys: Vec<String>,

@@ -316,6 +316,7 @@ export interface GameModeStatus {
 }
 
 export type ApiEvent =
+  | { type: "keyboard_shortcut_recorded"; data: { token: string; keys: string[] } }
   | { type: "mouse_shortcut_recorded"; data: { token: string; keys: string[] } }
   | { type: "no_shared_microphone" }
   | import('./layoutProfiles').LayoutProfilesEvent

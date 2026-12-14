@@ -30,7 +30,14 @@ pub(super) struct State {
     pending: Vec<Pending>,
     seen: HashMap<(Boot, [u8; 16]), u64>,
     permits: Vec<(ShortcutRequest, ShortcutPermit)>,
-    recording: Option<(String, Micros)>,
+    recording: Option<Recording>,
+    recorded_keys: BTreeSet<KeyCode>,
+}
+struct Recording {
+    token: String,
+    expires: Micros,
+    held: BTreeSet<KeyCode>,
+    completed: bool,
 }
 impl Router {
     /// Local permission changes also revoke remote actions still in the native queue.
@@ -38,14 +45,126 @@ impl Router {
         self.shortcuts.block_remote = !enabled;
         self.refresh_shortcut_permits();
     }
-    /// A token-bound, expiring UI lease suppresses scoped actions while editing a chord.
-    pub fn record_scoped_shortcut(&mut self, token: String, active: bool, now: Micros) {
+    /// Capture physical keyboard input before hotkey matching or forwarding.
+    /// Cancellation leaves swallowed DOWNs owned until their physical UPs arrive.
+    pub fn record_scoped_shortcut(&mut self, token: String, active: bool, now: Micros) -> bool {
         if active {
-            self.shortcuts.recording = Some((token, now.saturating_add(60_000_000)));
+            if self.paused || self.fully_paused || !self.capture_available {
+                return false;
+            }
+            self.shortcuts.recording = Some(Recording {
+                token,
+                expires: now.saturating_add(60_000_000),
+                held: self
+                    .physical_keys
+                    .iter()
+                    .chain(self.shortcuts.recorded_keys.iter())
+                    .copied()
+                    .collect(),
+                completed: false,
+            });
             self.shortcuts.pending.clear();
-        } else if self.shortcuts.recording.as_ref().is_some_and(|(id, _)| *id == token) {
+        } else if self
+            .shortcuts
+            .recording
+            .as_ref()
+            .is_some_and(|recording| recording.token == token)
+        {
             self.shortcuts.recording = None;
         }
+        true
+    }
+    pub(super) fn keyboard_shortcut_event(&mut self, event: &CapturedEvent, now: Micros) -> Option<Disposition> {
+        let InputEvent::Key { code, pressed } = event.event else {
+            return None;
+        };
+        // Third-party injected input and remote sources cannot complete a local recorder.
+        if !event.physical {
+            return None;
+        }
+        if self
+            .shortcuts
+            .recording
+            .as_ref()
+            .is_some_and(|recording| now >= recording.expires)
+        {
+            self.shortcuts.recording = None;
+        }
+        let consumed = self.shortcuts.recorded_keys.contains(&code);
+        if !pressed {
+            if let Some(recording) = &mut self.shortcuts.recording {
+                recording.held.remove(&code);
+            }
+            self.shortcuts.recorded_keys.remove(&code);
+            return consumed.then_some(Disposition::Swallow);
+        }
+        if consumed {
+            return Some(Disposition::Swallow);
+        }
+        let Some(recording) = &mut self.shortcuts.recording else {
+            // Do not leak another key into modifiers whose DOWN was swallowed.
+            if !self.shortcuts.recorded_keys.is_empty() && !self.physical_keys.contains(&code) {
+                self.shortcuts.recorded_keys.insert(code);
+                return Some(Disposition::Swallow);
+            }
+            return None;
+        };
+        if !recording.held.insert(code) {
+            // Repeat of a key held before admission; its UP must still reach its owner.
+            return Some(Disposition::Swallow);
+        }
+        self.shortcuts.recorded_keys.insert(code);
+        if !code.is_modifier() && !recording.completed {
+            let held = Mods::held(recording.held.iter().copied());
+            let mut keys: Vec<String> = [
+                (Mods::CTRL, "Ctrl"),
+                (Mods::ALT, "Alt"),
+                (Mods::SHIFT, "Shift"),
+                (Mods::META, "Meta"),
+            ]
+            .into_iter()
+            .filter(|(modifier, _)| held.contains(*modifier))
+            .map(|(_, name)| name.into())
+            .collect();
+            // Unsupported keys are reported for rejection rather than reaching the OS.
+            keys.push(crate::hotkey::key_name(code).unwrap_or_else(|| format!("Unsupported({})", code.0)));
+            recording.completed = true;
+            self.out.push(Output::Status(StatusEvent::KeyboardShortcutRecorded {
+                token: recording.token.clone(),
+                keys,
+            }));
+            self.mask_menu_keys();
+        }
+        Some(Disposition::Swallow)
+    }
+    /// Called only for a backend-attested lost-UP reconciliation, never injected input.
+    pub fn release_recorded_shortcut_key(&mut self, event: &CapturedEvent) -> bool {
+        let InputEvent::Key { code, pressed: false } = event.event else {
+            return false;
+        };
+        if event.physical || !self.shortcuts.recorded_keys.remove(&code) {
+            return false;
+        }
+        if let Some(recording) = &mut self.shortcuts.recording {
+            recording.held.remove(&code);
+        }
+        true
+    }
+    pub(super) fn cancel_keyboard_shortcut_recording(&mut self) {
+        if let Some(recording) = self.shortcuts.recording.take()
+            && !recording.completed
+        {
+            // An empty result terminates the matching UI recorder after a
+            // capture generation ends, before it can show a stale recording state.
+            self.out.push(Output::Status(StatusEvent::KeyboardShortcutRecorded {
+                token: recording.token,
+                keys: Vec::new(),
+            }));
+        }
+    }
+    pub(super) fn reset_keyboard_shortcut_recording(&mut self) {
+        self.cancel_keyboard_shortcut_recording();
+        self.shortcuts.recorded_keys.clear();
     }
     pub fn set_scoped_shortcuts(&mut self, bindings: Vec<ScopedShortcut>) {
         let bindings: Vec<_> = bindings
@@ -78,7 +197,7 @@ impl Router {
                 .shortcuts
                 .recording
                 .as_ref()
-                .is_some_and(|(_, deadline)| now < *deadline)
+                .is_some_and(|recording| now < recording.expires)
         {
             return None;
         }

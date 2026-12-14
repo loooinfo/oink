@@ -325,6 +325,10 @@ pub enum StatusEvent {
     Hotkey {
         action: String,
     },
+    KeyboardShortcutRecorded {
+        token: String,
+        keys: Vec<String>,
+    },
     MouseShortcutRecorded {
         token: String,
         keys: Vec<String>,
@@ -1101,6 +1105,7 @@ impl Router {
     /// 其他设备（session admission），它们把本机当作离线。
     pub fn set_paused(&mut self, paused: bool) {
         if paused {
+            self.cancel_keyboard_shortcut_recording();
             self.local_click_cancel();
         }
         if paused {
@@ -1248,6 +1253,7 @@ impl Router {
         if !available {
             // The native capture generation ended; its UP can no longer arrive.
             // A fresh tap/hook must not inherit a consumed button or pending pause.
+            self.reset_keyboard_shortcut_recording();
             self.consumed_mouse_shortcuts.clear();
             self.mouse_release_actions.clear();
             self.local_click_cancel();
@@ -1676,10 +1682,13 @@ impl Router {
             self.keyboard.retire_modifier(code);
             self.gap_input.modifiers.remove(&(self.me(), code));
         }
+        self.local_rewrite = None;
+        if let Some(disposition) = self.keyboard_shortcut_event(ev, now) {
+            return disposition;
+        }
         if let Some(disposition) = self.mouse_shortcut_event(ev, now) {
             return disposition;
         }
-        self.local_rewrite = None;
         self.dnd.now = now;
         self.enforce_screen_policy();
         let decision_start = self.out.len();

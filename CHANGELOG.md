@@ -2,6 +2,24 @@
 
 Personal fork release notes, newest first, in English and Simplified Chinese. Upstream: [oinkvm/oink](https://github.com/oinkvm/oink). This is a modified personal build, not an official upstream release.
 
+## 0.3.8 — 原生录制修复构建 4 / Native recording revision 4 (2026-12-14)
+
+### English
+
+- **[Fixed]** Capture shared shortcut triggers and execution chords in the native input owner, before system shortcuts, existing Oink hotkeys or forwarding can consume them. Win+D, Alt+Tab and existing bindings can now be recorded.
+- **[Audit fixes]** Retain ownership of swallowed keys until release; handle backend-attested lost releases, preserve keys pressed before admission and mask Alt/Win menu activation. Reject unavailable capture and expired admission, cancel abandoned acknowledgements, and keep cancellation token-bound.
+- **[Revised]** Rebuild the bilingual README around the personal-fork style used by loooinfo/finallyshell, retaining upstream attribution and license notices.
+- **[Dependency fix]** Update the development dependency `ws` from 8.22.0 to 8.23.2 to address GHSA-37g9-w4hg-h9qr.
+- Version stays **0.3.8**, build **308004**, tag `v0.3.8-r4`. Upgrade directly with the Windows x64 MSI; manual updates remain enabled as the only update path.
+
+### 简体中文
+
+- **[修复]** 共享快捷键的触发键与设备组执行键改由原生输入线程捕获，在系统快捷键、普通 Oink 快捷键和转发前拦截，修复已有快捷键执行后无法录入的问题，覆盖 Win+D、Alt+Tab 等。
+- **[审计修复]** 录制结束后保留吞键的松键归属；处理原生后端确认的丢失松键，保留开始录制前已按下的键，并屏蔽 Alt/Win 的菜单激活。拒绝不可用捕获和过期启动，清理丢失确认的录制，取消仅作用于同一 token。
+- **[修订]** README 参考 loooinfo/finallyshell 的自用复刻风格，使用居中图标、双语说明、功能分区与下载导航，保留上游署名和许可证。
+- **[依赖修复]** 开发依赖 `ws` 由 8.22.0 更新至 8.23.2，修复 GHSA-37g9-w4hg-h9qr。
+- 版本保持 **0.3.8**，构建 **308004**，标签 `v0.3.8-r4`；Windows x64 MSI 直接覆盖升级，继续从本仓库手动下载更新。
+
 ## 0.3.8 — 自定义映射构建 3 / Custom mappings revision 3 (2026-12-14)
 
 ### English

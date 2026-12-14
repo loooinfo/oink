@@ -3141,7 +3141,7 @@ why-is-node-running 3.2.1 (MIT)
 Copyright (c) 2016 Mathias Buus
 Full terms: licenses/texts/6a134e51aa31496c15a741592fc5d782b2dbf8d8b6b8524e15c8520ae0cd6374.txt
 
-ws 8.22.0 (MIT)
+ws 8.23.2 (MIT)
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
 Copyright (c) 2013 Arnout Kazemier and contributors
 Copyright (c) 2016 Luigi Pinca and contributors

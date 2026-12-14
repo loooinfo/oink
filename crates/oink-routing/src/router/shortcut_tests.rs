@@ -502,3 +502,178 @@ fn desktop_example_sends_win_d_again_on_the_next_press_without_changing_focus() 
         assert_eq!(target.holder, B);
     }
 }
+
+#[test]
+fn recording_consumes_system_chords_and_their_release_tail() {
+    let mut r = router(A, Os::Windows);
+    r.holder = A;
+    r.claim = A;
+    r.record_scoped_shortcut("capture".into(), true, 0);
+    assert_eq!(key(&mut r, KeyCode::LEFT_GUI, true, 1), Disposition::Swallow);
+    assert_eq!(key(&mut r, D, true, 2), Disposition::Swallow);
+    r.record_scoped_shortcut("capture".into(), false, 3);
+    assert_eq!(key(&mut r, D, true, 4), Disposition::Swallow);
+    assert_eq!(key(&mut r, D, false, 5), Disposition::Swallow);
+    assert_eq!(key(&mut r, KeyCode::LEFT_GUI, false, 6), Disposition::Swallow);
+    assert!(r.keys.is_empty());
+}
+
+#[test]
+fn native_recording_reports_once_without_forwarding_or_running_existing_hotkeys() {
+    for local in [true, false] {
+        let mut r = router(A, Os::Windows);
+        if local {
+            r.holder = A;
+            r.claim = A;
+        }
+        r.set_scoped_shortcuts(vec![binding()]);
+        r.set_hotkeys(vec![crate::HotkeyBinding {
+            chord: crate::Chord::parse(&["Ctrl", "Alt", "Shift", "D"]).unwrap(),
+            action: "toggle_sharing".into(),
+        }]);
+        assert!(r.record_scoped_shortcut("capture".into(), true, 0));
+        down(&mut r);
+        assert_eq!(key(&mut r, D, true, 3), Disposition::Swallow);
+        let outputs = r.drain_outputs();
+        assert!(outputs.iter().all(
+            |o| matches!(o, Output::Status(StatusEvent::KeyboardShortcutRecorded { token, keys })
+            if token == "capture" && keys == &["Ctrl", "Alt", "Shift", "D"])
+        ));
+        assert_eq!(outputs.len(), 1);
+        r.record_scoped_shortcut("capture".into(), false, 4);
+        assert!(up(&mut r).is_empty());
+        assert!(r.keys.is_empty());
+        down(&mut r);
+        assert!(
+            up(&mut r)
+                .iter()
+                .any(|o| matches!(o, Output::Status(StatusEvent::Hotkey { .. })))
+        );
+    }
+}
+
+#[test]
+fn recording_preserves_keys_pressed_before_admission_and_ignores_injected_input() {
+    let mut r = router(A, Os::Windows);
+    r.holder = A;
+    r.claim = A;
+    assert_eq!(key(&mut r, KeyCode::LEFT_CTRL, true, 0), Disposition::Pass);
+    r.drain_outputs();
+    r.record_scoped_shortcut("capture".into(), true, 1);
+    let injected = CapturedEvent {
+        event: InputEvent::Key { code: D, pressed: true },
+        physical: false,
+        source: SourceKind::Unknown,
+        time_us: 2,
+        cursor: None,
+    };
+    r.on_local_event(&injected, 2);
+    let release = CapturedEvent {
+        event: InputEvent::Key {
+            code: D,
+            pressed: false,
+        },
+        ..injected
+    };
+    r.on_local_event(&release, 2);
+    assert!(
+        !r.drain_outputs()
+            .iter()
+            .any(|o| matches!(o, Output::Status(StatusEvent::KeyboardShortcutRecorded { .. })))
+    );
+    assert_eq!(key(&mut r, D, true, 3), Disposition::Swallow);
+    assert!(r.drain_outputs().iter().any(
+        |o| matches!(o, Output::Status(StatusEvent::KeyboardShortcutRecorded { keys, .. }) if keys == &["Ctrl", "D"])
+    ));
+    r.record_scoped_shortcut("capture".into(), false, 4);
+    assert_eq!(key(&mut r, D, false, 5), Disposition::Swallow);
+    assert_eq!(key(&mut r, KeyCode::LEFT_CTRL, false, 6), Disposition::Pass);
+    assert!(r.keys.is_empty());
+}
+
+#[test]
+fn recording_expiry_retains_release_ownership_and_capture_loss_cancels_admission() {
+    let mut r = router(A, Os::Windows);
+    r.holder = A;
+    r.claim = A;
+    r.record_scoped_shortcut("capture".into(), true, 0);
+    assert_eq!(key(&mut r, KeyCode::LEFT_ALT, true, 1), Disposition::Swallow);
+    assert_eq!(key(&mut r, D, true, 60_000_001), Disposition::Swallow);
+    assert!(r.drain_outputs().is_empty());
+    assert_eq!(key(&mut r, D, false, 60_000_002), Disposition::Swallow);
+    assert_eq!(key(&mut r, KeyCode::LEFT_ALT, false, 60_000_003), Disposition::Swallow);
+    assert_eq!(key(&mut r, D, true, 60_000_004), Disposition::Pass);
+    key(&mut r, D, false, 60_000_005);
+    r.set_capture_available(false);
+    assert!(!r.record_scoped_shortcut("offline".into(), true, 60_000_006));
+    r.set_capture_available(true);
+    assert!(r.record_scoped_shortcut("live".into(), true, 60_000_007));
+    key(&mut r, KeyCode::LEFT_GUI, true, 60_000_008);
+    r.set_capture_available(false);
+    assert!(r.drain_outputs().iter().any(|o| matches!(o,
+        Output::Status(StatusEvent::KeyboardShortcutRecorded { token, keys }) if token=="live" && keys.is_empty())));
+    r.set_capture_available(true);
+    assert_eq!(key(&mut r, D, true, 60_000_009), Disposition::Pass);
+    key(&mut r, D, false, 60_000_010);
+    r.set_fully_paused(true);
+    assert!(!r.record_scoped_shortcut("paused".into(), true, 60_000_011));
+}
+
+#[test]
+fn recorded_keyboard_names_roundtrip_supported_usages() {
+    for usage in 0..=255 {
+        let code = KeyCode::keyboard(usage);
+        if let Some(name) = crate::hotkey::key_name(code) {
+            assert_eq!(crate::hotkey::key_code(&name), Some(code));
+        }
+    }
+    assert!(crate::hotkey::key_name(KeyCode::new(9, 3)).is_none());
+}
+
+#[test]
+fn backend_attested_lost_release_retires_recorded_modifiers_without_accepting_injected_keys() {
+    let mut r = router(A, Os::Windows);
+    r.holder = A;
+    r.claim = A;
+    r.record_scoped_shortcut("capture".into(), true, 0);
+    key(&mut r, KeyCode::LEFT_GUI, true, 1);
+    r.record_scoped_shortcut("capture".into(), false, 2);
+    let release = CapturedEvent {
+        event: InputEvent::Key {
+            code: KeyCode::LEFT_GUI,
+            pressed: false,
+        },
+        physical: false,
+        source: SourceKind::Keyboard,
+        time_us: 3,
+        cursor: None,
+    };
+    r.on_local_event(&release, 3);
+    assert_eq!(key(&mut r, D, true, 4), Disposition::Swallow);
+    key(&mut r, D, false, 5);
+    assert!(r.release_recorded_shortcut_key(&release));
+    assert!(!r.release_recorded_shortcut_key(&release));
+    assert_eq!(key(&mut r, D, true, 6), Disposition::Pass);
+}
+
+#[test]
+fn recording_masks_alt_or_win_pressed_before_admission_and_preserves_their_release() {
+    let mut r = router(A, Os::Windows);
+    r.holder = A;
+    r.claim = A;
+    assert_eq!(key(&mut r, KeyCode::LEFT_GUI, true, 0), Disposition::Pass);
+    r.drain_outputs();
+    r.record_scoped_shortcut("capture".into(), true, 1);
+    assert_eq!(key(&mut r, D, true, 2), Disposition::Swallow);
+    let outputs = r.drain_outputs();
+    assert!(outputs.iter().any(|o| matches!(
+        o,
+        Output::Inject(InjectEvent::Key {
+            code: KeyCode::MENU_MASK,
+            ..
+        })
+    )));
+    r.record_scoped_shortcut("capture".into(), false, 3);
+    assert_eq!(key(&mut r, D, false, 4), Disposition::Swallow);
+    assert_eq!(key(&mut r, KeyCode::LEFT_GUI, false, 5), Disposition::Pass);
+}
