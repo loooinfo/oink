@@ -48,6 +48,18 @@ This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loo
 
 Map one local trigger to keyboard shortcuts executed on selected computers, without moving the pointer or changing the controlled device. Open **Settings → Shared Shortcuts** to configure desktop, window or application shortcuts.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/shared-shortcuts-dark.png">
+    <img src=".github/assets/shared-shortcuts-light.png" width="960" alt="共享快捷键设置：自定义组名、本机触发键、Windows/macOS 执行键、作用范围与接收开关 / Shared Shortcuts settings">
+  </picture>
+</p>
+
+<p align="center">
+  可编辑的“显示桌面”示例：一个本机触发键 → Windows / macOS 执行键，支持设备范围和独立接收开关。<br>
+  Editable Show Desktop example: one local trigger → Windows / macOS execution chords, with device scope and independent receiving control.
+</p>
+
 - **自定义映射 · Custom mappings**<br>
   最多 5 组可命名的自定义映射，分别设置本机触发键与 Windows / macOS 执行键。作用范围可选指针所在设备、全部可用设备或指定设备，并可选择包含本机。松开触发键后，各目标设备执行一次。<br>
   Up to five named mappings with separate local triggers and Windows / macOS execution chords. Target the pointer's device, all available devices or selected devices, with optional local inclusion. Each target executes once after the trigger is released.
