@@ -32,7 +32,7 @@
 
 ## 关于本仓库 · About
 
-本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含下述共享快捷键功能，当前正式版为 **0.3.8**。
+本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**。默认分支 `main` 包含下述共享快捷键功能，当前正式版为 **0.3.8**。
 
 This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch includes shared shortcuts, described below. The current stable fork release is **0.3.8**.
 
