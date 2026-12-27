@@ -201,8 +201,9 @@ class ProductionBoundary(unittest.TestCase):
             qualification.verify_binaries([binary], 'http://127.0.0.1:8765')
 
     def test_empty_authenticode_pins_allowed_but_malformed_pins_rejected(self):
-        config = feed.read(ROOT / 'packaging/update-trust.json')
-        config['windows'][0].update(enabled=True, public_key=PUB, authenticode_spki_sha256=[])
+        config = {'schema': 1, 'repository': 'oinkvm/oink',
+                  'sources': ['https://updates.example.test'],
+                  'windows': [dict(EPOCH, enabled=True, authenticode_spki_sha256=[])]}
         with patch.object(feed, 'read', return_value=config):
             self.assertEqual(feed.trust()['windows'][0]['authenticode_spki_sha256'], [])
         for pins in [['a' * 63], ['A' * 64], ['garbage'], 'not-an-array']:

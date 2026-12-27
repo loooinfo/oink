@@ -22,22 +22,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Only Windows x64 and Mac arm64 block a release. Every other target
-          # (Mac x64 now, later ones such as Windows arm64) still runs and is
-          # reported, but its failure does not fail the run.
-          - os: macos-15
-            target: aarch64-apple-darwin
-            jobs: '2'
-            blocking: true
-          - os: macos-15-intel
-            target: x86_64-apple-darwin
-            jobs: '2'
-            blocking: false
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-            jobs: '4'
-            blocking: true
+        # The personal fork uses Intel Mac native tests plus ARM64 compilation,
+        # matching its release path without requiring an ARM64 hosted runner.
+        # Upstream keeps native ARM64 blocking and Intel as an optional target.
+        include: >-
+          ${{ fromJSON(github.repository == 'loooinfo/oink' &&
+          '[{"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"aarch64-apple-darwin","jobs":"2","blocking":true},
+          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","jobs":"4","blocking":true}]' ||
+          '[{"os":"macos-15","target":"aarch64-apple-darwin","cross_target":"","jobs":"2","blocking":true},
+          {"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"","jobs":"2","blocking":false},
+          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","jobs":"4","blocking":true}]') }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ !matrix.blocking }}
     timeout-minutes: 120
@@ -55,6 +49,7 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
           key: ${{ matrix.target }}
+          cache-on-failure: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14.6'
@@ -75,6 +70,9 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then test "$(uname -m)" = "${{ matrix.target == 'aarch64-apple-darwin' && 'arm64' || 'x86_64' }}"; fi
           if [[ "$RUNNER_OS" == Windows ]]; then test "$PROCESSOR_ARCHITECTURE" = AMD64; fi
           npm install --global npm@11.11.0
+      - name: Install ARM64 cross-check target
+        if: matrix.cross_target != ''
+        run: rustup target add "${{ matrix.cross_target }}"
       - name: Select OpenSSL 3 for macOS feed tests
         if: runner.os == 'macOS'
         shell: bash
@@ -88,6 +86,12 @@ jobs:
             echo '::error::OpenSSL 3.x is required for feed signature tests'
             exit 1
           fi
+      - name: Packaging pure tests
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then export PATH="/c/Program Files/Git/usr/bin:$PATH"; fi
+          openssl version
+          python -m unittest discover -s packaging/tests -v
       - name: Frontend and attribution
         shell: bash
         run: |
@@ -105,12 +109,9 @@ jobs:
         run: |
           cargo fmt --all --check
           python build-support/ci.py
-      - name: Packaging pure tests
-        shell: bash
-        run: |
-          if [[ "$RUNNER_OS" == Windows ]]; then export PATH="/c/Program Files/Git/usr/bin:$PATH"; fi
-          openssl version
-          python -m unittest discover -s packaging/tests -v
+      - name: Cross-check ARM64 workspace on Intel Mac
+        if: matrix.cross_target != ''
+        run: cargo check --locked --workspace --target "${{ matrix.cross_target }}"
       - name: Compile and inspect Windows MSI without installation
         if: runner.os == 'Windows'
         run: python build-support/package.py --public-version --platform windows --sequence 1 --output-root "${{ runner.temp }}/package-check"

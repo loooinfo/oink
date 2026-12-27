@@ -29,12 +29,16 @@ class MicrophoneIdentity(unittest.TestCase):
             with patch.object(CONTENT, 'verify_signature') as verify:
                 (plugin / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
                 CONTENT.verify_microphone(app, 'a'*64, '893V37X2CW')
-                verify.assert_called_once_with(plugin, '893V37X2CW')
-                for key in info:
-                    changed = dict(info, **{key: 'wrong'})
-                    (plugin / 'Contents/Info.plist').write_bytes(plistlib.dumps(changed))
-                    with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, 'identity/provenance'):
-                        CONTENT.verify_microphone(app, 'a'*64, '893V37X2CW')
+                verify.assert_called_once_with(plugin, '893V37X2CW', ad_hoc=False)
+                verify.reset_mock()
+                CONTENT.verify_microphone(app, 'a'*64, '893V37X2CW', ad_hoc=True)
+                verify.assert_called_once_with(plugin, '893V37X2CW', ad_hoc=True)
+                for ad_hoc in (False, True):
+                    for key in info:
+                        changed = dict(info, **{key: 'wrong'})
+                        (plugin / 'Contents/Info.plist').write_bytes(plistlib.dumps(changed))
+                        with self.subTest(key=key, ad_hoc=ad_hoc), self.assertRaisesRegex(RuntimeError, 'identity/provenance'):
+                            CONTENT.verify_microphone(app, 'a'*64, '893V37X2CW', ad_hoc=ad_hoc)
 
     def fixture(self, root, mode, present, fail_verification=False, symlink=None, wrong_identifier=False):
         hal = root / 'HAL'; hal.mkdir()
