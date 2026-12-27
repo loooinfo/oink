@@ -1375,7 +1375,9 @@ fn unrelated_input_patch_survives_stored_duplicate_hotkeys() {
     crate::test_watchdog::run(
         module_path!(),
         "unrelated_input_patch_survives_stored_duplicate_hotkeys",
-        Some(4),
+        // Keep background configuration notifications from restoring the old
+        // saved list between the two synchronous applications under observation.
+        None,
         async {
             let dir = tempfile::tempdir().unwrap();
             let config = oink_test_support::network_config(dir.path().join("a"), "a", 0);
@@ -1403,7 +1405,11 @@ fn unrelated_input_patch_survives_stored_duplicate_hotkeys() {
                 node.apply_hotkeys(&list);
             });
             let warnings = std::fs::read_to_string(warning_log).unwrap();
-            assert_eq!(warnings.matches("hotkey duplicates another one").count(), 1);
+            assert_eq!(
+                warnings.matches("hotkey duplicates another one").count(),
+                1,
+                "{warnings}"
+            );
             crate::node::lock(&node.inner.config).settings.hotkeys = Some(list);
             let cloned = node.clone();
             tokio::task::spawn_blocking(move || {
