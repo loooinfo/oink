@@ -22,12 +22,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The personal fork uses Intel Mac native tests plus ARM64 compilation,
+        # The personal fork uses Mac 26 Intel tests plus ARM64 compilation,
         # matching its release path without requiring an ARM64 hosted runner.
         # Upstream keeps native ARM64 blocking and Intel as an optional target.
         include: >-
           ${{ fromJSON(github.repository == 'loooinfo/oink' &&
-          '[{"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"aarch64-apple-darwin","jobs":"2","blocking":true},
+          '[{"os":"macos-26-intel","target":"x86_64-apple-darwin","cross_target":"aarch64-apple-darwin","jobs":"2","blocking":true},
           {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","jobs":"4","blocking":true}]' ||
           '[{"os":"macos-15","target":"aarch64-apple-darwin","cross_target":"","jobs":"2","blocking":true},
           {"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"","jobs":"2","blocking":false},
