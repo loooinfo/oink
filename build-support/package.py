@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """One local command builds a signed Mac DMG/ZIP or a Windows x64 MSI.
 
-No CI, installation, service registration or credential creation. Mac packaging
-launches the backend with temporary private state and desktop I/O disabled.
+No CI, installation, service registration or credential creation. Native Mac
+packaging launches the backend with temporary private state and desktop I/O
+disabled. Intel-to-ARM64 cross-builds record that launch checks were not run.
 """
 import argparse
 import json
