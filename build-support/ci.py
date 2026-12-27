@@ -36,6 +36,8 @@ def main():
     p.add_argument('--base', help='PR merge base; omit for a full build/test')
     p.add_argument('--plan', action='store_true')
     p.add_argument('--slow', action='store_true', help='Run explicitly opted-in slow, device, and native tests')
+    p.add_argument('--phase', choices=['all', 'debug', 'release'], default='all',
+                   help='Split required debug and release checks across hosted jobs')
     a = p.parse_args()
     metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--no-deps', '--format-version', '1', '--locked'], cwd=ROOT))
     changed = subprocess.check_output(['git', 'diff', '--name-only', f'{a.base}...HEAD'], cwd=ROOT, text=True).splitlines() if a.base else None
@@ -57,9 +59,14 @@ def main():
         subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/session-recorder',
                         '-p', 'test_export_layout.py', '-v'], cwd=ROOT, env=environment, check=True)
         return
-    for args in [['clippy', '--locked', '--all-targets', *packages, '--', '-D', 'warnings'],
-                 ['test', '--locked', *packages], ['check', '--locked', '--release', *packages],
-                 ['test', '--locked', '--release', '--lib', *packages]]:
+    commands = []
+    if a.phase in ('all', 'debug'):
+        commands += [['clippy', '--locked', '--all-targets', *packages, '--', '-D', 'warnings'],
+                     ['test', '--locked', *packages]]
+    if a.phase in ('all', 'release'):
+        commands += [['check', '--locked', '--release', *packages],
+                     ['test', '--locked', '--release', '--lib', *packages]]
+    for args in commands:
         environment = os.environ.copy()
         if '--release' in args:
             # Release parser/cfg tests need optimized cfg, not expensive LTO.

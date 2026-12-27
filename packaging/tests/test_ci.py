@@ -17,6 +17,22 @@ SPEC.loader.exec_module(CI)
 
 
 class AffectedSelection(unittest.TestCase):
+    def test_split_phases_cover_full_ci_without_overlap(self):
+        phases = {}
+        for phase in ['all', 'debug', 'release']:
+            with self.subTest(phase=phase), \
+                    patch.object(sys, 'argv', ['ci.py', '--phase', phase]), \
+                    patch.object(CI.subprocess, 'check_output', return_value=json.dumps(self.metadata())), \
+                    patch.object(CI.subprocess, 'run') as run, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                CI.main()
+            phases[phase] = [call.args[0] for call in run.call_args_list]
+        self.assertTrue(phases['debug'])
+        self.assertTrue(phases['release'])
+        self.assertTrue(all('--release' not in command for command in phases['debug']))
+        self.assertTrue(all('--release' in command for command in phases['release']))
+        self.assertEqual(phases['debug'] + phases['release'], phases['all'])
+
     def test_full_ci_runs_integration_tests_and_release_library_tests(self):
         with patch.object(sys, 'argv', ['ci.py']), \
                 patch.object(CI.subprocess, 'check_output', return_value=json.dumps(self.metadata())), \

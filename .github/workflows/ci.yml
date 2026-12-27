@@ -22,16 +22,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The personal fork uses Mac 26 Intel tests plus ARM64 compilation,
-        # matching its release path without requiring an ARM64 hosted runner.
+        # Keep all fork checks required, splitting the Intel Mac workload so
+        # release tests cannot exhaust the native and ARM64 jobs' time budgets.
         # Upstream keeps native ARM64 blocking and Intel as an optional target.
         include: >-
           ${{ fromJSON(github.repository == 'loooinfo/oink' &&
-          '[{"os":"macos-26-intel","target":"x86_64-apple-darwin","cross_target":"aarch64-apple-darwin","jobs":"2","blocking":true},
-          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","jobs":"4","blocking":true}]' ||
-          '[{"os":"macos-15","target":"aarch64-apple-darwin","cross_target":"","jobs":"2","blocking":true},
-          {"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"","jobs":"2","blocking":false},
-          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","jobs":"4","blocking":true}]') }}
+          '[{"os":"macos-26-intel","target":"x86_64-apple-darwin","cross_target":"","phase":"debug","jobs":"2","blocking":true},
+          {"os":"macos-26-intel","target":"x86_64-apple-darwin","cross_target":"","phase":"release","jobs":"2","blocking":true},
+          {"os":"macos-26-intel","target":"x86_64-apple-darwin","cross_target":"aarch64-apple-darwin","phase":"arm64","jobs":"2","blocking":true},
+          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","phase":"all","jobs":"4","blocking":true}]' ||
+          '[{"os":"macos-15","target":"aarch64-apple-darwin","cross_target":"","phase":"all","jobs":"2","blocking":true},
+          {"os":"macos-15-intel","target":"x86_64-apple-darwin","cross_target":"","phase":"all","jobs":"2","blocking":false},
+          {"os":"windows-2022","target":"x86_64-pc-windows-msvc","cross_target":"","phase":"all","jobs":"4","blocking":true}]') }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ !matrix.blocking }}
     timeout-minutes: 120
@@ -48,7 +50,7 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ matrix.target }}${{ matrix.phase == 'release' && '-release' || matrix.phase == 'arm64' && '-arm64' || '' }}
           cache-on-failure: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
@@ -87,12 +89,14 @@ jobs:
             exit 1
           fi
       - name: Packaging pure tests
+        if: matrix.phase == 'all' || matrix.phase == 'debug'
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then export PATH="/c/Program Files/Git/usr/bin:$PATH"; fi
           openssl version
           python -m unittest discover -s packaging/tests -v
       - name: Frontend and attribution
+        if: matrix.phase == 'all' || matrix.phase == 'debug'
         shell: bash
         run: |
           npm ci
@@ -101,14 +105,21 @@ jobs:
           npm run -w apps/oink build
           if ! cargo about --version 2>/dev/null | grep -q '0.9.2$'; then cargo install cargo-about --version 0.9.2 --locked --features cli; fi
           npm run licenses:check -- --release-sources
+      - name: Build frontend for additional Mac Rust checks
+        if: matrix.phase == 'release' || matrix.phase == 'arm64'
+        shell: bash
+        run: |
+          npm ci
+          npm run -w apps/oink build
       - name: File Provider compile and pure tests
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && (matrix.phase == 'all' || matrix.phase == 'debug')
         run: python packaging/macos/check.py --test
       - name: Rust formatting, all targets, integration and release parser tests
+        if: matrix.phase != 'arm64'
         shell: bash
         run: |
           cargo fmt --all --check
-          python build-support/ci.py
+          python build-support/ci.py --phase "${{ matrix.phase }}"
       - name: Cross-check ARM64 workspace on Intel Mac
         if: matrix.cross_target != ''
         run: cargo check --locked --workspace --target "${{ matrix.cross_target }}"
@@ -116,6 +127,7 @@ jobs:
         if: runner.os == 'Windows'
         run: python build-support/package.py --public-version --platform windows --sequence 1 --output-root "${{ runner.temp }}/package-check"
       - name: Dependency policy
+        if: matrix.phase == 'all' || matrix.phase == 'debug'
         shell: bash
         run: |
           if ! cargo deny --version 2>/dev/null | grep -q '0.20.2$'; then cargo install cargo-deny --version 0.20.2 --locked; fi
