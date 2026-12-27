@@ -2,6 +2,20 @@
 
 Release notes for the personal fork of [oinkvm/oink](https://github.com/oinkvm/oink). These releases include personal modifications and are maintained separately from upstream.
 
+## 0.3.9 (2026-12-27)
+
+- 基于上游 **0.3.8 / 2889957**，保留原有五组共享快捷键、原生录制、独立接收开关和配置修复。
+- 合并上游屏幕穿越阻力、角落阻止、同步锁屏、设备命名、新语言及平台修复。
+- 共享快捷键协议调整为 `0x13f0`，与上游同步锁屏共存。共享动作参与设备需全部升级至自用 0.3.9。
+- 新增 **macOS ARM64 DMG/ZIP**（ad-hoc 签名、未公证），保留 Windows x64 MSI（未签名）、对应源码与校验文件。
+- 强制自有版本 = 上游补丁号 +1；当前 **0.3.8 → 0.3.9 / 构建 309001**，两平台校验通过后统一发布。
+
+- Based on upstream **0.3.8 / 2889957**, preserving five shared shortcut mappings, native recording, independent receiving and persistence fixes.
+- Merge crossing resistance, corner blocking, synchronized locking, device names, new languages and upstream platform fixes.
+- Move shared shortcuts to wire ID `0x13f0` alongside upstream synchronized locking. Upgrade all action participants to personal 0.3.9.
+- Add **macOS ARM64 DMG/ZIP** (ad-hoc signed, not notarized), alongside the unsigned Windows x64 MSI, matching source and checksums.
+- Enforce upstream patch +1: **0.3.8 → 0.3.9 / build 309001**. Publish both platforms together after verification.
+
 ## 0.3.8 (2026-12-14)
 
 ### 简体中文

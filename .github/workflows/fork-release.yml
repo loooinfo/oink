@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to build (for example v0.3.8)
+        description: Existing version tag to build (for example v0.3.9)
         required: true
         type: string
       sequence:
-        description: Build sequence (0.3.8 uses 4)
+        description: Build sequence within this version (does not change the patch version)
         required: true
-        default: '4'
+        default: '1'
         type: string
 permissions:
   contents: read
@@ -28,12 +28,25 @@ env:
   CMAKE_POLICY_VERSION_MINIMUM: '3.5'
   MACOSX_DEPLOYMENT_TARGET: '14.2'
 jobs:
-  windows:
+  package:
     if: github.repository == 'loooinfo/oink'
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows
+            artifact: windows-x64
+            jobs: '4'
+          - os: macos-15
+            platform: macos
+            artifact: macos-arm64
+            jobs: '2'
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      CARGO_BUILD_JOBS: ${{ matrix.jobs }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -46,7 +59,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
-          key: personal-windows-x64
+          key: personal-${{ matrix.artifact }}
           cache-on-failure: true
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
@@ -61,15 +74,17 @@ jobs:
           path: |
             ~/.cargo/bin/cargo-about*
             ${{ runner.temp }}/package-tools
-          key: personal-tools-windows-rust1.99-about0.9.2-wix5.0.2
+          key: personal-tools-${{ matrix.artifact }}-rust1.99-about0.9.2-wix5.0.2
       - name: Pin tools and validate release identity
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '4' }}
+          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '1' }}
         run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then test "$(uname -m)" = arm64; fi
           npm install --global npm@11.11.0
           python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['RELEASE_TAG']=='v'+v; n=int(os.environ['RELEASE_SEQUENCE_INPUT']); assert 1<=n<=999; print('RELEASE_SEQUENCE='+str(n))" >> "$GITHUB_ENV"
+          PYTHONPATH=build-support python -c "import os; from fork_release import release_inputs; release_inputs(os.environ['RELEASE_TAG'], int(os.environ['RELEASE_SEQUENCE_INPUT']))"
           if ! cargo about --version 2>/dev/null | grep -q '0.9.2$'; then cargo install cargo-about --version 0.9.2 --locked --features cli; fi
       - name: Frontend and release checks
         shell: bash
@@ -90,67 +105,51 @@ jobs:
           cargo test --locked -p oink-agent --lib scoped_shortcut
           cargo test --locked -p oink-agent --test remote_api scoped_shortcut
           cargo test --locked -p oink-update
-      - name: Build and verify unsigned Windows MSI
+      - name: Build and verify native personal package
         shell: bash
         run: |
           cargo clean --profile dev
-          python build-support/package.py --public-version --platform windows --sequence "$RELEASE_SEQUENCE" --output-root "$RUNNER_TEMP/packages" --tool-cache "$RUNNER_TEMP/package-tools"
-      - name: Assemble matching source, installer and checksums
+          args=()
+          if [[ "$RUNNER_OS" == macOS ]]; then args+=(--arch arm64 --macos-ad-hoc); fi
+          python build-support/package.py --public-version --platform "${{ matrix.platform }}" --sequence "$RELEASE_SEQUENCE" --output-root "$RUNNER_TEMP/packages" --tool-cache "$RUNNER_TEMP/package-tools" "${args[@]}"
+      - name: Stage verified native assets
         shell: bash
-        run: python build-support/fork_release.py --packages "$RUNNER_TEMP/packages" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "$RELEASE_SEQUENCE"
+        run: python build-support/fork_release.py stage --platform "${{ matrix.artifact }}" --packages "$RUNNER_TEMP/packages" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "$RELEASE_SEQUENCE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: personal-release
+          name: personal-${{ matrix.artifact }}
           path: ${{ runner.temp }}/personal-release/*
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: private-symbols
+          name: private-symbols-${{ matrix.artifact }}
           path: ${{ runner.temp }}/packages/**/symbols.noindex/**
           include-hidden-files: true
           if-no-files-found: error
-  macos-check:
-    if: github.repository == 'loooinfo/oink'
-    runs-on: macos-15
-    timeout-minutes: 90
-    env:
-      CARGO_BUILD_JOBS: '2'
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f
-        with:
-          toolchain: '1.99.0'
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
-        with:
-          key: personal-macos-arm64
-          cache-on-failure: true
-      - name: Native macOS shortcut regressions (no installer or signing)
-        run: |
-          test "$(uname -m)" = arm64
-          cargo test --locked -p oink-routing -p oink-protocol
-          cargo test --locked -p oink-input shortcut::tests
-          cargo test --locked -p oink-agent --lib scoped_shortcut
   publish:
-    needs: [windows, macos-check]
+    needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: personal-release
-          path: release
+          pattern: personal-*
+          path: ${{ runner.temp }}/personal-downloads
       - name: Verify assets and publish personal release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GH_REPO: loooinfo/oink
         run: |
-          cd release
+          python3 build-support/fork_release.py assemble --downloads "$RUNNER_TEMP/personal-downloads" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "${{ inputs.sequence || '1' }}"
+          cd "$RUNNER_TEMP/personal-release"
           sha256sum --check SHA256SUMS
           title=$(python3 -c "import json; v=json.load(open('BUILD_INFO.json')); print(v['version']+' · 共享快捷键 / Shared shortcuts')")
           gh release create "$RELEASE_TAG" ./* --verify-tag --latest --title "$title" --notes-file RELEASE_NOTES.md

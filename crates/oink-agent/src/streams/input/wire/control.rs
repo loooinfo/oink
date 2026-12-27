@@ -154,6 +154,15 @@ pub(super) fn encode(value: &ControlMsg) -> v1::Result<Message> {
         ControlMsg::SyncUnlock { epoch } => {
             Message::ControlSyncUnlock(w::ControlSyncUnlock::from_raw(map([(1, epoch.write())]))?)
         }
+        ControlMsg::LockFence { epoch } => {
+            Message::ControlLockFence(w::ControlLockFence::from_raw(map([(1, epoch.write())]))?)
+        }
+        ControlMsg::LockAck { epoch } => {
+            Message::ControlLockAck(w::ControlLockAck::from_raw(map([(1, epoch.write())]))?)
+        }
+        ControlMsg::SyncLock { epoch } => {
+            Message::ControlSyncLock(w::ControlSyncLock::from_raw(map([(1, epoch.write())]))?)
+        }
         ControlMsg::UnlockReply { epoch, unlocked } => {
             Message::ControlUnlockReply(w::ControlUnlockReply::from_raw(map([
                 (1, epoch.write()),
@@ -324,6 +333,9 @@ pub(super) fn decode(value: Message) -> v1::Result<ControlMsg> {
         }
         Message::ControlUnlockQuery(v) => ControlMsg::UnlockQuery { epoch: v.epoch()? },
         Message::ControlSyncUnlock(v) => ControlMsg::SyncUnlock { epoch: v.epoch()? },
+        Message::ControlLockFence(v) => ControlMsg::LockFence { epoch: v.epoch()? },
+        Message::ControlLockAck(v) => ControlMsg::LockAck { epoch: v.epoch()? },
+        Message::ControlSyncLock(v) => ControlMsg::SyncLock { epoch: v.epoch()? },
         Message::ControlUnlockReply(v) => ControlMsg::UnlockReply {
             epoch: v.epoch()?,
             unlocked: v.unlocked()?,

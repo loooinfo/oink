@@ -1,37 +1,37 @@
-## 0.3.8 · 共享快捷键 / Shared shortcuts
+## 0.3.9 · 共享快捷键 / Shared shortcuts
 
-基于上游 0.3.7 的个人修改正式版，构建 308004。
-Stable personal fork release based on upstream 0.3.7, build 308004.
+基于上游正式版 0.3.8（2889957）的个人自用发行版，构建 309001。自有版本始终为上游版本的补丁号 +1，重建只增加构建序号。
+Personal fork based on upstream stable 0.3.8 (2889957), build 309001. The fork always adds exactly one to upstream's patch version; rebuilds only increase the build sequence.
 
 ### 简体中文
 
-- 把一个本机快捷键映射为多台设备各自执行的组合键，最多 5 组，可命名、编辑和删除。分别设置 Windows/macOS 执行键，目标可选指针所在设备、全部可用设备或指定设备，并选择是否包含本机。
-- 默认提供一个关闭的“显示桌面”示例；Windows 执行 Win+D，再次触发恢复窗口。示例可以改成任意其他快捷操作。
-- 在独立的“设置 → 共享快捷键”中配置；“接受其他设备共享快捷动作”默认开启，每台设备独立保存。
-- 修复录制已有快捷键时命令抢先执行的问题，支持录入 Win+D、Alt+Tab 等组合键；同时修复跨设备执行和配置保存问题。
-- 触发键松开后执行一次，长按不重复，断线重连不补执行旧动作；目标键盘忙时跳过，避免影响正在进行的输入。
+- 合并上游 0.3.8：屏幕穿越阻力、角落阻止、同步锁屏、设备命名、繁体中文与葡萄牙语，以及 Windows 安装修复、输入、连接、剪贴板和 Mac 稳定性改进。
+- 保留共享快捷键：最多 5 组可命名映射，分别配置本机触发键、Windows/macOS 执行键、目标范围与是否包含本机；每台设备独立控制接收开关。
+- 保留原生快捷键录制、配置持久化修复、松键后执行一次、忙碌跳过与断线不重放。
+- 调整共享快捷键协议编号，避免与上游锁屏同步冲突。共享快捷键的所有参与设备请升级至本自用版 0.3.9；旧自用 0.3.8 与新版本之间的共享快捷动作不兼容，普通键鼠共享仍可与上游连接。
+- 新增 macOS Apple silicon（ARM64）DMG 与 ZIP，并保留 Windows x64 MSI、匹配源码和 SHA-256 校验文件。
 
 ### English
 
-- Map one local trigger to shortcuts executed on multiple computers. Create up to five named, editable mappings with separate Windows/macOS execution chords. Target the pointer's device, all available devices or selected devices, with optional local inclusion.
-- A disabled Show Desktop example sends Win+D on Windows; trigger again to restore windows. Edit the example into any other shortcut action.
-- Configure mappings in Settings → Shared Shortcuts. Receiving actions from other devices is enabled by default and saved independently per device.
-- Record existing shortcuts, including Win+D and Alt+Tab, without executing them first. Fix remote execution and configuration persistence.
-- Execute once after trigger release. Holding the trigger does not repeat it, reconnecting does not replay it, and busy target keyboards skip execution to preserve ongoing input.
+- Merge upstream 0.3.8: crossing resistance, corner blocking, synchronized locking, device names, Traditional Chinese and Brazilian Portuguese, plus Windows installation recovery and input, connection, clipboard and Mac stability fixes.
+- Preserve up to five named shared shortcut mappings, separate local triggers and Windows/macOS execution chords, device scopes, local inclusion and per-device receiving permissions.
+- Preserve native recording, persistence fixes, execute once after release, skip busy targets and do not replay after reconnecting.
+- Move the fork shortcut wire ID away from upstream's lock synchronization messages. Upgrade all shared-shortcut participants to personal 0.3.9; shared actions between personal 0.3.8 and 0.3.9 are incompatible. Ordinary input sharing can still connect to upstream.
+- Add macOS Apple silicon ARM64 DMG and ZIP alongside the Windows x64 MSI, matching source and SHA-256 checksums.
 
-## 下载与升级 / Download & upgrade
+### 下载与安装 / Download & install
 
-下载 Oink-0.3.8-windows-x64.msi。每台参与的 Windows 设备退出 Oink 后直接安装升级，再启动并重新连接。键盘所在设备配置映射，接收端保持接收开关开启。
+Windows：退出 Oink，运行 Oink-0.3.9-windows-x64.msi 直接升级，再启动并重新连接。
+Windows: quit Oink, run Oink-0.3.9-windows-x64.msi to upgrade, then restart and reconnect.
 
-Download Oink-0.3.8-windows-x64.msi. Quit Oink on each participating Windows device, install directly to upgrade, then restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
+Mac：macOS 14.2 或更新的 Apple silicon 设备下载 Oink-0.3.9-macos-arm64.dmg，打开后将 Oink 拖入「应用程序」。ZIP 是同一应用的备用压缩包。退出旧版本后替换应用，重新打开并授予辅助功能及输入监控权限。
+Mac: on Apple silicon with macOS 14.2 or later, download Oink-0.3.9-macos-arm64.dmg and drag Oink to Applications. The ZIP contains the same app. Quit the old version before replacing it, then reopen and grant Accessibility and Input Monitoring permissions.
 
-自用版关闭上游自动更新，后续从本仓库 Releases 手动下载安装包。当前提供未签名 Windows x64 MSI、与安装包对应的源码和校验文件，不包含 macOS 安装包。
+Windows MSI 未签名；Mac 为 ad-hoc 签名，未经过 Apple 公证。如果 macOS 阻止打开，请在「系统设置 → 隐私与安全性」允许此应用，再打开。此自用签名没有 Apple Developer ID，Mac 文件提供器、Finder 扩展和虚拟麦克风等系统集成未获实际设备验证；首次使用共享快捷键也请在参与设备上验证。
+The Windows MSI is unsigned. The Mac app is ad-hoc signed and not Apple-notarized. If macOS blocks it, allow the app in System Settings → Privacy & Security and reopen it. This personal signature has no Apple Developer ID; File Provider, Finder extensions and the virtual microphone have not been validated on user devices. Verify shared shortcuts on your participating devices too.
 
-Upstream automatic updates are disabled in this fork. Download future updates manually from this repository's Releases. Assets include an unsigned Windows x64 MSI, matching source and checksums; no macOS installer is included.
-
-前端 1,603 项、路由 481 项测试通过，安装包内容与附件校验通过，用户反馈基础测试通过。详细验证范围见 BUILD_INFO.json；原生 macOS 与更广泛的多机场景仍需实测。
-
-1,603 frontend tests and 481 routing tests passed, with installer content and asset checks verified. The user reported basic testing passed. See BUILD_INFO.json for the validation scope; native macOS and broader multi-device scenarios still need testing.
+自用版关闭上游自动更新，后续从本仓库 Releases 手动下载。BUILD_INFO.json 记录两平台安装包、源码提交、上游基准、构建号和原生启动检查；SHA256SUMS 校验全部附件。
+Upstream automatic updates are disabled. Download updates manually from this fork's Releases. BUILD_INFO.json records both native packages, source commit, upstream base, build and native launch checks. SHA256SUMS covers all assets.
 
 使用说明 / Guide: https://github.com/loooinfo/oink/blob/main/docs/scoped-shortcuts.md
 更新记录 / Changelog: https://github.com/loooinfo/oink/blob/main/CHANGELOG.md

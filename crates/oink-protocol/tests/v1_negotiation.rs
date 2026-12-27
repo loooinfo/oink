@@ -34,6 +34,43 @@ fn add_cap(raw: &mut RawMap, cap: &str, key: u32) {
     });
 }
 #[test]
+fn fork_shortcuts_negotiate_new_wire_version_without_disrupting_legacy_input() {
+    let (mut current, mut legacy) = offers();
+    add_cap(&mut current, "oink.input.scoped-shortcuts/2", 4);
+    add_cap(&mut legacy, "oink.input.scoped-shortcuts/1", 4);
+    let negotiated =
+        admission::negotiate(&bytes(current.clone()), &bytes(legacy), registry::CAPABILITIES, false).unwrap();
+    let enabled = negotiated.enabled().unwrap().0;
+    assert!(enabled.iter().any(|c| c.0 == "oink.input/1"));
+    assert!(!enabled.iter().any(|c| c.0.starts_with("oink.input.scoped-shortcuts/")));
+    let (mut peer, _) = offers();
+    add_cap(&mut peer, "oink.input.scoped-shortcuts/2", 4);
+    let negotiated = admission::negotiate(&bytes(current), &bytes(peer), registry::CAPABILITIES, false).unwrap();
+    assert!(
+        negotiated
+            .enabled()
+            .unwrap()
+            .0
+            .iter()
+            .any(|c| c.0 == "oink.input.scoped-shortcuts/2")
+    );
+    let shortcut = Message::ControlScopedShortcut(
+        ControlScopedShortcut::from_raw(support::sample_named("ControlScopedShortcut")).unwrap(),
+    );
+    let encoded = frame::encode(&shortcut, 16384).unwrap();
+    assert_eq!(
+        frame::OpaqueFrame::parse_exact(&encoded, 16384).unwrap().header.type_id,
+        0x13f0
+    );
+    let lock =
+        Message::ControlLockFence(ControlLockFence::from_raw(support::sample_named("ControlLockFence")).unwrap());
+    let encoded = frame::encode(&lock, 16384).unwrap();
+    assert_eq!(
+        frame::OpaqueFrame::parse_exact(&encoded, 16384).unwrap().header.type_id,
+        0x1306
+    );
+}
+#[test]
 fn baseline_intersection_ignores_future_offers_and_minor_mismatch() {
     let (mut a, mut b) = offers();
     add_cap(&mut a, "oink.layout.projection/1", 4);
@@ -711,4 +748,53 @@ fn sync_unlock_requires_its_own_optional_capability_on_both_ends() {
         }
     }
     assert!(!registry::BASELINE.contains(&"oink.auto-unlock.sync/1"));
+}
+
+#[test]
+fn sync_lock_requires_its_own_optional_capability_on_both_ends() {
+    for (sync_a, sync_b) in [(false, false), (true, false), (false, true), (true, true)] {
+        let (mut a, mut b) = offers();
+        if sync_a {
+            add_cap(&mut a, "oink.sync-lock/1", 4);
+        }
+        if sync_b {
+            add_cap(&mut b, "oink.sync-lock/1", 4);
+        }
+        let negotiated = admission::negotiate(&bytes(a), &bytes(b), registry::CAPABILITIES, false).unwrap();
+        let agreement = admission::Agreement::new(negotiated.enabled().unwrap().0.into_iter().map(|v| v.0)).unwrap();
+        // Input admission does not depend on whether the logical path is direct
+        // or relayed; only pairing is restricted to direct links.
+        for direct in [true, false] {
+            let context = admission::Context {
+                kind: 3,
+                transport: registry::Transport::Reliable,
+                phase: admission::Phase::Member,
+                agreement: &agreement,
+                direct,
+                old_member_lane: false,
+            };
+            for message in [
+                Message::ControlLockFence(
+                    oink_protocol::v1::dto::ControlLockFence::from_raw(support::sample_named("ControlLockFence"))
+                        .unwrap(),
+                ),
+                Message::ControlLockAck(
+                    oink_protocol::v1::dto::ControlLockAck::from_raw(support::sample_named("ControlLockAck")).unwrap(),
+                ),
+                Message::ControlSyncLock(
+                    oink_protocol::v1::dto::ControlSyncLock::from_raw(support::sample_named("ControlSyncLock"))
+                        .unwrap(),
+                ),
+            ] {
+                let encoded = frame::encode(&message, 16384).unwrap();
+                assert_eq!(
+                    context
+                        .decode(frame::OpaqueFrame::parse_exact(&encoded, 16384).unwrap())
+                        .is_ok(),
+                    sync_a && sync_b
+                );
+            }
+        }
+    }
+    assert!(!registry::BASELINE.contains(&"oink.sync-lock/1"));
 }

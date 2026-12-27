@@ -27,6 +27,8 @@ use crate::layout::{LayoutQuery, ScreenId, ScreenPos};
 // fixed canonical scale and ordinary wheel lines at the historical default 32px.
 const SCROLL_PIXELS_PER_LINE: f64 = 32.0;
 const LEGACY_SCROLL_REFERENCE_PER_PIXEL: f64 = 0.25 / 686.0;
+// The same USB usage is keypad Clear on a Mac.
+const NUM_LOCK: KeyCode = KeyCode::keyboard(0x53);
 
 #[cfg(test)]
 mod activity_tests;
@@ -59,7 +61,6 @@ pub use shortcut::ShortcutPermit;
 #[cfg(test)]
 mod shortcut_tests;
 pub use windows_lock::WindowsLockPermit;
-mod screen;
 mod source_foreground;
 #[cfg(test)]
 mod windows_lock_tests;
@@ -80,7 +81,7 @@ pub use dnd::{
     DndCmd, DndEvent, DndIntegrity, DndPreparation, DndSourceEffect, DndTarget, IntegrityOutcome, NativeObservation,
     PhysicalObservation, RolePartition, SourcePhase,
 };
-use resistance::Resistance;
+use resistance::{EdgeHit, Resistance};
 pub use volume_diagnostics::{VolumeAction, VolumeDecision, VolumeDestination, VolumeOriginKind};
 
 /// 单调时钟，微秒。由调用方提供（服务进程用真实时钟，模拟器用虚拟时钟）。
@@ -375,6 +376,50 @@ struct ScrollRoute<T> {
     target: T,
     fingers: bool,
     momentum: bool,
+    mac_direction: MacScrollSequence,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct MacScrollDirection {
+    source: bool,
+    target: bool,
+}
+
+// A new pan can overlap old inertia. Keep the lift's decision until its
+// MomentumBegan, independently of the fingers and any previous momentum.
+#[derive(Clone, Copy, Debug, Default)]
+struct MacScrollSequence {
+    fingers: Option<MacScrollDirection>,
+    lifted: Option<MacScrollDirection>,
+    momentum: Option<MacScrollDirection>,
+}
+
+impl MacScrollSequence {
+    fn direction(
+        &mut self,
+        phase: ScrollPhase,
+        begin: impl FnOnce() -> MacScrollDirection,
+    ) -> Option<MacScrollDirection> {
+        match phase {
+            ScrollPhase::None => None,
+            ScrollPhase::Began => {
+                self.fingers = Some(begin());
+                self.fingers
+            }
+            ScrollPhase::Changed => self.fingers,
+            ScrollPhase::Ended => {
+                self.lifted = self.fingers.take();
+                self.lifted
+            }
+            ScrollPhase::Cancelled => self.fingers.take().or_else(|| self.lifted.take()),
+            ScrollPhase::MomentumBegan => {
+                self.momentum = self.lifted.take();
+                self.momentum
+            }
+            ScrollPhase::Momentum => self.momentum,
+            ScrollPhase::MomentumEnded => self.momentum.take(),
+        }
+    }
 }
 impl<T: Copy> ScrollRoute<T> {
     fn new(target: T) -> Self {
@@ -382,6 +427,7 @@ impl<T: Copy> ScrollRoute<T> {
             target,
             fingers: true,
             momentum: false,
+            mac_direction: MacScrollSequence::default(),
         }
     }
     fn phase(&mut self, phase: ScrollPhase) -> bool {
@@ -492,7 +538,6 @@ pub struct Router {
     gap_input: gap::GapInput,
     last_user_activity: Option<Micros>,
     last_local_user_activity: Option<Micros>,
-    update_remote_until: Micros,
     /// Group-visible manual focus lock, including the last unlock tombstone.
     focus_lock: Option<crate::control::FocusLock>,
     /// Device policy survives departures; focus_lock only describes an active pin.
@@ -508,8 +553,6 @@ pub struct Router {
     capture_available: bool,
     keyboard: keyboard::Keyboard,
     windows_lock: windows_lock::State,
-    screen_local: bool,
-    last_enabled_focus: Option<DeviceId>,
     displays: Vec<DisplayInfo>,
     display_revision: u64,
     feel: FeelProfile,
@@ -522,8 +565,9 @@ pub struct Router {
     session: [u8; 16],
     /// 产生当前 claim 时的参与实例快照，gossip 原样保存。
     focus_scope: Option<FocusScope>,
-    /// This incarnation has participated in an explicitly scoped focus claim.
+    /// We have a usable focus proof. A fresh source can use it for keys alone.
     focus_joined: bool,
+    /// Independent mouse, even if the effective keyboard holder is remote.
     fresh_join: bool,
     /// 本机光标位置（焦点在本机时即全局指针）。
     pointer: Option<ScreenPos>,
@@ -534,10 +578,16 @@ pub struct Router {
     /// 焦点离开本机时的位置：收回焦点时光标回到这里。
     exit_point: Option<ScreenPos>,
     last_pointer_source: Option<DeviceId>,
+    /// Actual source/target of this Mac's control session. Group focus alone
+    /// also changes on uninvolved peers. Never used to make routing decisions.
+    #[cfg(any(target_os = "macos", test))]
+    control_peer: Option<DeviceId>,
     /// 本机作为源时换算位移的参考屏。
     ref_display: Option<String>,
     /// 当前外缘上的本机阻力累计（达标前焦点仍在本机）。
     resistance: Option<Resistance>,
+    /// The last refused push at a resisted edge, for double hits.
+    edge_hit: Option<EdgeHit>,
     /// 本机所知的组内焦点：第 `epoch` 次移交后的焦点机。通常与 `holder` 相同；焦点机断线、
     /// 暂停、没有确认移交时本机只在本机收回焦点（「岛」），这时 `holder` 是本机而 `claim` 仍是它。
     /// 通告（`FocusState`）里发的是 `claim`，所以岛不会把焦点「抢」过来。
@@ -565,6 +615,7 @@ pub struct Router {
     escape_consumed: bool,
     pause_all_consumed: HashSet<KeyCode>,
     volume_exit: Option<Arc<dyn Fn() -> Option<crate::input::VolumeRoute> + Send + Sync>>,
+    mac_scroll_probe: Option<fn() -> bool>,
     modifier_release_probe: Option<Arc<dyn Fn(u8) -> u8 + Send + Sync>>,
     volume_press_id: u64,
     volume_keep_local: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
@@ -602,6 +653,7 @@ pub struct Router {
     // ---- 目标端 ----
     held: HashMap<DeviceId, OriginHeld>,
     key_refs: HashMap<KeyCode, u32>,
+    injected_key_observer: Option<fn(KeyCode, bool)>,
     input_transforms: HashMap<DeviceId, oink_foundation::input_transform::InputTransform>,
     local_mapped: HashMap<KeyCode, KeyCode>,
     local_rewrite: Option<oink_foundation::input::LocalRewrite>,
@@ -671,7 +723,6 @@ impl Router {
             gap_input: Default::default(),
             last_user_activity: None,
             last_local_user_activity: None,
-            update_remote_until: 0,
             focus_lock: None,
             owner_pointer_locked: false,
             lock_escape_sources: HashSet::new(),
@@ -682,8 +733,6 @@ impl Router {
             fully_paused: false,
             capture_available: true,
             keyboard: Default::default(),
-            screen_local: false,
-            last_enabled_focus: None,
             displays: Vec::new(),
             display_revision: 0,
             feel: FeelProfile::default(),
@@ -698,8 +747,11 @@ impl Router {
             local_mouse_hidden: false,
             exit_point: None,
             last_pointer_source: None,
+            #[cfg(any(target_os = "macos", test))]
+            control_peer: None,
             ref_display: None,
             resistance: None,
+            edge_hit: None,
             edge_regions: Vec::new(),
             claim: me,
             unconfirmed_since: None,
@@ -712,6 +764,7 @@ impl Router {
             escape_consumed: false,
             pause_all_consumed: HashSet::new(),
             volume_exit: None,
+            mac_scroll_probe: None,
             modifier_release_probe: None,
             volume_press_id: 0,
             volume_keep_local: None,
@@ -740,6 +793,7 @@ impl Router {
             fn_sync_held: false,
             held: HashMap::new(),
             key_refs: HashMap::new(),
+            injected_key_observer: None,
             input_transforms: HashMap::new(),
             local_mapped: HashMap::new(),
             local_rewrite: None,
@@ -787,7 +841,7 @@ impl Router {
     }
 
     pub fn set_settings(&mut self, settings: crate::config::RoutingSettings) {
-        self.resistance = None;
+        self.forget_edge_pressure();
         let dnd_was = self.dnd_enabled();
         self.apply_source_modes(settings.mouse_mode, settings.keyboard_mode);
         self.set_accept_contacts(settings.accept_contacts);
@@ -824,16 +878,14 @@ impl Router {
     /// 使用调用方管理的布局（测试、模拟器）。之后路由不再维护布局数据。
     pub fn set_layout(&mut self, layout: Arc<dyn LayoutQuery>) {
         self.gap_cancel();
-        self.resistance = None;
+        self.forget_edge_pressure();
         self.layout = layout;
-        self.validate_focus_lock_layout();
-        self.enforce_screen_policy();
         self.diagnostic_state("layout_applied");
     }
 
     /// 本机显示器变化（启动时也调用一次）。会通告给已连接的设备。
     pub fn set_local_displays(&mut self, displays: Vec<DisplayInfo>) {
-        self.resistance = None;
+        self.forget_edge_pressure();
         if self.diagnostics.as_ref().is_some_and(|d| d.enabled()) && self.displays != displays {
             self.display_revision += 1;
         }
@@ -958,6 +1010,16 @@ impl Router {
             DecisionReason::NotControllable
         }
     }
+    /// Publish locally injected holds to the native capture thread. A
+    /// passed-through replacement UP must not lift another source's key,
+    /// even if it arrives while this router is borrowed by a native call.
+    pub fn set_injected_key_observer(&mut self, observe: fn(KeyCode, bool)) {
+        for &code in self.key_refs.keys() {
+            observe(code, true);
+        }
+        self.injected_key_observer = Some(observe);
+    }
+
     /// Capture-owner boundary probe, never called by periodic HeldSync/tick.
     /// Returns released HID E0..E7 bits after retiring their native source holds.
     pub fn set_modifier_release_probe(&mut self, probe: Arc<dyn Fn(u8) -> u8 + Send + Sync>) {
@@ -977,6 +1039,11 @@ impl Router {
 
     pub fn hotkeys(&self) -> &Hotkeys {
         &self.hotkeys
+    }
+
+    /// 仅在 Mac 间新一段触控板滚动开始时查询本机当前方向偏好。
+    pub fn set_mac_scroll_probe(&mut self, probe: fn() -> bool) {
+        self.mac_scroll_probe = Some(probe);
     }
 
     /// 本机手感档案变化（启动时也调用一次）。会通告给已连接的设备。
@@ -1032,7 +1099,7 @@ impl Router {
     }
 
     /// All held input, including local pass-through keys and forwarded sequences.
-    /// Used on the routing owner before update maintenance can release input.
+    /// Maintenance tests check release directly without publishing held state to the UI.
     pub fn update_input_held(&self) -> bool {
         !self.keys.is_empty()
             || !self.buttons.is_empty()
@@ -1046,9 +1113,26 @@ impl Router {
             || self.scroll_target.is_some()
             || self.gesture_lock.is_some()
     }
-    pub fn update_remote_control(&self, now: Micros) -> bool {
-        self.holder != self.me() || self.claim != self.me() || now < self.update_remote_until
+    /// Local network priority follows a control session, not a recent-activity
+    /// deadline. Keep held input across a handoff until its original release.
+    #[cfg(any(target_os = "macos", test))]
+    pub fn forwarding_input(&self) -> bool {
+        if self.paused || self.fully_paused {
+            return false;
+        }
+        let remote = |peer| peer != self.me() && self.input_ready(peer);
+        let sharing =
+            self.cfg.settings.mouse_mode == InputMode::Shared || self.cfg.settings.keyboard_mode == InputMode::Shared;
+        (self.control_peer.is_some_and(remote) && (self.holder == self.me() || (self.capture_available && sharing)))
+            || self
+                .keys
+                .values()
+                .flatten()
+                .chain(self.buttons.values())
+                .any(|target| matches!(target, Target::Remote(peer) if remote(*peer)))
+            || self.press_routes.keys().any(|(origin, _)| remote(*origin))
     }
+
     pub fn local_button_held(&self, button: MouseButton) -> bool {
         self.buttons.contains_key(&button)
     }
@@ -1068,7 +1152,7 @@ impl Router {
     pub fn group_focus_status(&self) -> GroupFocusStatus {
         let valid =
             self.epoch > 0 && self.scope_allows(self.focus_scope.as_ref(), self.claim) && self.input_ready(self.claim);
-        let participating = valid && self.focus_joined && !self.paused && self.holder == self.claim;
+        let participating = valid && !self.fresh_join && self.focus_joined && !self.paused && self.holder == self.claim;
         let locked_device = self
             .focus_lock
             .as_ref()
@@ -1115,7 +1199,7 @@ impl Router {
             self.cancel_system_clip_motion();
         }
         self.gap_cancel();
-        self.resistance = None;
+        self.forget_edge_pressure();
         if self.paused == paused {
             return;
         }
@@ -1126,25 +1210,32 @@ impl Router {
             self.cancel_caps();
         }
         self.paused = paused;
+        #[cfg(any(target_os = "macos", test))]
+        if paused {
+            self.control_peer = None;
+        }
         self.refresh_windows_locks();
         self.publish_lock_escape();
         self.last_user_activity = None;
         self.reset_game_focus();
+        if !paused
+            && self.fresh_join
+            && self.claim != self.me()
+            && self.input_ready(self.claim)
+            && self.can_follow(self.focus_scope.as_ref(), self.claim)
+        {
+            self.follow_focus(self.epoch, self.claim);
+        }
         if !paused && self.holder == self.me() {
             self.apply_game_preference();
         }
         if paused {
             self.cancel_source_contacts();
             self.retire_received_multifinger();
-            self.fresh_join = false;
             // 先取消拖拽：下面释放为其他设备按着的按钮时不能把拖拽放到光标下。
             self.dnd_abort("sharing paused");
             // 焦点在别处：只在本机收回（epoch 不变，不影响其他设备）。
-            if self.holder != self.me() {
-                let at = self.exit_point.clone().or_else(|| self.pointer.clone());
-                let epoch = self.epoch;
-                self.become_holder(epoch, at);
-            }
+            self.island();
             // 为其他设备按着的键和按钮全部抬起。
             let origins: Vec<DeviceId> = self.held.keys().copied().filter(|d| *d != self.me()).collect();
             for o in origins {
@@ -1214,6 +1305,11 @@ impl Router {
         self.fully_paused
     }
 
+    /// Retained for v1 facts. Hiding a screen never forces a local fallback.
+    pub fn screen_local_input(&self) -> bool {
+        false
+    }
+
     pub fn paused(&self) -> bool {
         self.paused
     }
@@ -1222,20 +1318,19 @@ impl Router {
     /// 本机收回了焦点的岛以外的一切情况）时收回到本机，光标出现在本机主屏中央；焦点已在本机时不动。
     /// 保留设备自己的指针锁偏好，并通告新的焦点（epoch + 1）。
     pub fn return_pointer_home(&mut self) {
-        if !self.paused && self.redirect_target(self.me()).is_some() {
-            self.enforce_screen_policy();
-            return;
-        }
-        if self.holder != self.me() {
+        if self.holder != self.me() || self.fresh_join {
             self.suspend_focus_lock();
         }
         self.diagnostic(DecisionKind::ReturnHome, DecisionReason::UserRequest, None);
         if self.pointer_in_gap() {
             self.pointer = self.primary_display_center().or_else(|| self.pointer.clone());
             self.gap_cancel();
+            if self.fresh_join {
+                self.reclaim_focus(None);
+            }
             return;
         }
-        if self.holder == self.me() {
+        if self.holder == self.me() && !self.fresh_join {
             return;
         }
         self.resistance = None;
@@ -1301,7 +1396,9 @@ impl Router {
         self.escape_consumed = false;
         self.pause_all_consumed.clear();
         self.resistance = None;
-        if (own_source || self.pointer_in_gap()) && !self.locked() {
+        if self.fresh_join {
+            self.gap_cancel();
+        } else if (own_source || self.pointer_in_gap()) && !self.locked() {
             self.return_pointer_home();
         }
     }
@@ -1420,7 +1517,7 @@ impl Router {
         self.cancel_caps();
         self.release_input_disables();
         self.end_focus_lock();
-        self.fresh_join = false;
+        self.local_click_cancel();
         let me = self.me();
         self.esc_down_at = None;
         // 源端：发往远端的抬起照常发送；本机补按的修饰键抬起；本机放行的键等物理抬起。之后的物理抬起吞掉。
@@ -1464,6 +1561,10 @@ impl Router {
         }
         self.paused = true;
         self.emergency = Some(origin);
+        if self.fresh_join {
+            self.gap_cancel();
+            self.island();
+        }
         // 回到本机、显示光标：焦点在别处（或状态已经分裂）就在本机收回；已经在本机也再切一次 Local，
         // 让 backend 在任何情况下都恢复并显示光标。
         if self.holder != me {
@@ -1636,43 +1737,18 @@ impl Router {
         d
     }
 
-    /// Complete a backend-attested physical local press with a replacement UP.
-    /// Never consume a release on behalf of a remote/crossed or injected route.
-    pub fn release_local_passed_key(&mut self, event: &CapturedEvent, now: Micros) -> bool {
-        let InputEvent::Key { code, pressed: false } = event.event else {
-            return false;
-        };
-        if self.cfg.os != Os::Windows
-            || event.physical
-            || self.fully_paused
-            || !self.capture_available
-            || self
-                .keys
-                .get(&code)
-                .is_none_or(|targets| targets.as_slice() != [Target::Local])
-        {
-            return false;
-        }
-        self.on_local_event(event, now);
-        !self.keys.contains_key(&code)
-    }
-
     /// 截获回调的快路径：立即决定吞掉还是放行；其余动作进入输出队列。
     pub fn on_local_event(&mut self, ev: &CapturedEvent, now: Micros) -> Disposition {
-        if ev.physical {
-            self.update_remote_until = 0;
-        } else if self.cfg.os == Os::Windows
+        if !ev.physical
+            && self.cfg.os == Os::Windows
             && !self.fully_paused
             && self.capture_available
             && let InputEvent::Key { code, pressed: false } = ev.event
-            && self
-                .keys
-                .get(&code)
-                .is_some_and(|targets| targets.as_slice() == [Target::Local])
         {
-            // The ordinary opt-in path and the backend-attested local-only
-            // replacement path both close a native local physical observation.
-            // A remote or crossed press retains its existing source ownership.
+            // Windows admits a third-party UP only for a matching native
+            // press, even when synthetic DOWN forwarding is disabled. Retire
+            // physical observations for every route (including suppressed
+            // shortcuts); leave the targets intact for normal UP dispatch.
             self.physical_keys.remove(&code);
             self.pause_all_consumed.remove(&code);
             if code == KeyCode::ESCAPE {
@@ -1690,7 +1766,6 @@ impl Router {
             return disposition;
         }
         self.dnd.now = now;
-        self.enforce_screen_policy();
         let decision_start = self.out.len();
         // Block the source before any local-cursor reveal, portal, gesture or
         // touch contact routing. Remote injected input never enters this gate.
@@ -1729,6 +1804,10 @@ impl Router {
         self.local_click_event(ev, local_mouse_woke);
         let source_local = self.source_is_local(&ev.event);
         if ev.physical && active && !source_local {
+            #[cfg(any(target_os = "macos", test))]
+            if self.holder == self.me() {
+                self.control_peer = None;
+            }
             self.last_pointer_source = Some(self.me());
         }
         if let InputEvent::Key {
@@ -1750,7 +1829,14 @@ impl Router {
         // A real event still counts as user activity when gap travel drops it.
         // Reconciled modifiers and other synthetic input never enter that path.
         self.gap_sync();
-        if !source_local && let Some(disposition) = self.gap_local_event(&ev.event) {
+        let gap_input = if self.fresh_join {
+            // The gap belongs only to this independent mouse. Its keyboard
+            // still has a real target, even between two physical displays.
+            !matches!(ev.event, InputEvent::Key { .. })
+        } else {
+            !source_local
+        };
+        if gap_input && let Some(disposition) = self.gap_local_event(&ev.event) {
             self.source_decision(&ev.event, disposition, decision_start);
             return disposition;
         }
@@ -1766,8 +1852,13 @@ impl Router {
                 self.last_pointer_source = Some(self.me());
             }
         }
-        // 岛上用过本机键鼠：用户在操作本机，焦点机恢复后不再自动重新加入。
-        if !source_local {
+        // 短暂断线时鼠标仍在移动不取消自动接回。主动按键或点击仍按原有岛规则处理。
+        if !source_local
+            && !matches!(
+                ev.event,
+                InputEvent::PointerDelta { .. } | InputEvent::RawPointerDelta { .. }
+            )
+        {
             self.rejoin = false;
         }
         // 用户在操作本机：迟到的 FocusEnter 不再把光标挪到进入点。
@@ -1778,7 +1869,7 @@ impl Router {
             InputEvent::TouchpadSample(_) | InputEvent::TouchpadBoundary => Disposition::Pass,
             InputEvent::RawPointerDelta { dx, dy } => self.raw_motion(dx, dy),
             InputEvent::PointerDelta { dx, dy } => {
-                if !self.mouse_local() {
+                if self.cfg.settings.mouse_mode != InputMode::Local && (!self.fresh_join || self.holder == self.me()) {
                     self.trail_motion(dx, dy, now);
                 }
                 self.local_motion(dx, dy, if local_mouse_woke { None } else { ev.cursor }, now)
@@ -1847,7 +1938,8 @@ impl Router {
                 unit,
                 phase,
                 wheel_steps,
-            } => self.local_scroll(ev.source, dx, dy, unit, phase, wheel_steps),
+                inverted,
+            } => self.local_scroll(ev.source, dx, dy, unit, phase, wheel_steps, inverted),
             InputEvent::Gesture(g) => self.local_gesture(ev.source, g),
         };
         let disposition = if local_mouse_woke && disposition == Disposition::Pass {
@@ -1870,14 +1962,12 @@ impl Router {
             Message::Input(i) | Message::TimedInput { input: i, .. } => self.on_input(from, from, 0, i, now),
             Message::Dnd(d) => self.on_dnd_msg(from, d),
         }
-        self.enforce_screen_policy();
     }
 
     /// 定时器：心跳、超时检测、按键重复、滚动手势目标过期。
     pub fn tick(&mut self, now: Micros) {
         self.flush_scoped_shortcuts(now);
         self.dnd.now = now;
-        self.enforce_screen_policy();
         if self
             .keyboard
             .deadline(self.keyboard_disabled() || self.mouse_disabled())
@@ -1927,7 +2017,7 @@ impl Router {
     // ================= 本机事件（源端） =================
 
     fn local_motion(&mut self, dx: f64, dy: f64, cursor: Option<Point>, now: Micros) -> Disposition {
-        if self.mouse_local() {
+        if self.cfg.settings.mouse_mode == InputMode::Local {
             if let Some(cursor) = cursor
                 && let Some((key, bounds)) = self.locate(cursor)
             {
@@ -1943,7 +2033,7 @@ impl Router {
             self.game.owner.remote_capture.local_motion();
         }
         let me = self.me();
-        if self.game_mode().active {
+        if self.game_mode().active && (!self.fresh_join || self.holder == me) {
             if self.holder == me && self.pointer_lock_escape_held() {
                 if self.defer_system_clip_motion(dx, dy, cursor, now) {
                     return Disposition::Pass;
@@ -1962,7 +2052,7 @@ impl Router {
                 Disposition::Swallow
             };
         }
-        if self.holder != me {
+        if self.holder != me && !self.fresh_join {
             let s = self.reference_per_native_unit();
             let (mx, my) = (dx * s, dy * s);
             self.send_motion(mx, my);
@@ -1974,7 +2064,9 @@ impl Router {
         if self.system_clip_local_motion(dx, dy, cursor, now) {
             return Disposition::Pass;
         }
-        if let Some(from) = self.pointer.clone()
+        // An existing crossing must still reach gap_sync even if travel was disabled.
+        if (self.gap.is_some() || self.layout.gap_topology().is_some_and(|t| t.settings().gap_travel))
+            && let Some(from) = self.pointer.clone()
             && let Some(disposition) = self.gap_local_motion(&from, (dx, dy), cursor, now)
         {
             return disposition;
@@ -2133,6 +2225,9 @@ impl Router {
     }
 
     fn local_button(&mut self, button: MouseButton, pressed: bool) -> Disposition {
+        if self.fresh_join && self.local_click_reserved() {
+            self.local_click_drag_edge(None);
+        }
         tracing::debug!(?button, pressed, held_target = ?self.buttons.get(&button), current_target = ?self.current_target(), "button trace: local routing");
         if pressed && self.cfg.settings.button_handoff == ButtonHandoff::Block {
             self.resistance = None;
@@ -2272,10 +2367,20 @@ impl Router {
                 Target::Remote(d) => (d, self.peers.get(&d).map_or(Os::Other, |p| p.os)),
                 _ => (self.me(), self.cfg.os),
             };
-            if self
+            let mapped = self
                 .input_transforms
                 .get(&self.me())
-                .is_some_and(|t| t.resolve(device, os.as_str()).keyboard.map(code) == KeyCode::NONE)
+                .map_or(code, |t| t.resolve(device, os.as_str()).keyboard.map(code));
+            // Windows 10 19045: swallowing Num Lock can change subsequent
+            // keypad VKs while the foreground toggle remains unchanged. Pass
+            // the original press even with an unrelated local transform. The
+            // normal ledger pairs repeats/UP across focus and settings changes.
+            // Hotkeys above and explicit remaps (including None) still win.
+            if code == NUM_LOCK && mapped == code && self.cfg.os == Os::Windows {
+                self.keys.insert(code, vec![Target::Local]);
+                return Disposition::Pass;
+            }
+            if mapped == KeyCode::NONE
                 && !(t == Target::Local
                     && self.cfg.os == Os::MacOS
                     && oink_foundation::input_transform::mac_local_key_hint(code).is_some())
@@ -2294,9 +2399,13 @@ impl Router {
             // Windows hooks cannot modify native events. Queue every keyboard
             // event in the transformed local sequence, including identity keys:
             // letting an ordinary key pass could overtake its injected modifier.
+            // A native modifier overlapping an injected one also needs its
+            // own reference so either device can be the first to release it.
             if t == Target::Local
                 && self.cfg.os == Os::Windows
-                && (!self.resolved_transform(self.me()).keyboard.table.is_empty() || self.local_caps_mapping())
+                && ((code.is_modifier() && self.key_refs.contains_key(&code))
+                    || !self.resolved_transform(self.me()).keyboard.table.is_empty()
+                    || self.local_caps_mapping())
             {
                 self.target_key(self.me(), code, true);
                 t = Target::LocalInjected;
@@ -2373,6 +2482,7 @@ impl Router {
         }
     }
 
+    #[allow(clippy::too_many_arguments)] // Captured scroll fields.
     fn local_scroll(
         &mut self,
         source: SourceKind,
@@ -2381,6 +2491,7 @@ impl Router {
         unit: ScrollUnit,
         phase: ScrollPhase,
         wheel_steps: Option<Point>,
+        inverted: Option<bool>,
     ) -> Disposition {
         // A focus change poisons the whole remaining finger/momentum sequence.
         // Unphased wheel steps are independent and do not reset a trackpad pan.
@@ -2421,6 +2532,7 @@ impl Router {
                             dy: -dy,
                             unit,
                             phase,
+                            inverted: None,
                         }));
                         return Disposition::Swallow;
                     }
@@ -2448,6 +2560,7 @@ impl Router {
                 unit: amount,
                 phase,
                 wheel_steps,
+                inverted,
             }),
         );
         Disposition::Swallow
@@ -2511,7 +2624,10 @@ impl Router {
             ControlMsg::InputCapability { .. }
             | ControlMsg::UnlockQuery { .. }
             | ControlMsg::UnlockReply { .. }
-            | ControlMsg::SyncUnlock { .. } => {}
+            | ControlMsg::SyncUnlock { .. }
+            | ControlMsg::LockFence { .. }
+            | ControlMsg::LockAck { .. }
+            | ControlMsg::SyncLock { .. } => {}
             ControlMsg::Feel { profile } => {
                 if let Some(p) = self.peers.get_mut(&from) {
                     p.feel = profile;
@@ -2601,10 +2717,10 @@ impl Router {
                 };
                 let at = ScreenPos::new(ScreenId::new(self.me(), display), pos);
                 self.diagnostic(DecisionKind::FocusAccepted, DecisionReason::Accepted, Some(&at));
-                if self.epoch == 0 && from != me && self.layout.contains_device(from) {
-                    self.last_enabled_focus = Some(from);
-                }
                 let focus_changed = self.epoch != epoch || self.claim != me || self.holder != me;
+                if self.fresh_join {
+                    self.local_click_cancel_own();
+                }
                 self.claim = me;
                 self.focus_scope = scope;
                 self.focus_joined = true;
@@ -2635,6 +2751,10 @@ impl Router {
                 }
                 self.diagnostic_state("entry_applied");
                 self.last_pointer_source = source;
+                #[cfg(any(target_os = "macos", test))]
+                {
+                    self.control_peer = source.filter(|p| *p != me);
+                }
                 self.trail_focus_entered(from, epoch, &at, now);
                 // 带着拖拽进来的：光标放好之后发起本地拖拽。
                 self.dnd_focus_entered(from, epoch, at.local);
@@ -2646,6 +2766,7 @@ impl Router {
                 scope,
                 session,
             } => {
+                let mut replaced = false;
                 if let Some(p) = self.peers.get_mut(&from) {
                     if let Some(session) = session {
                         if p.retired_sessions.contains(&session) {
@@ -2653,12 +2774,20 @@ impl Router {
                         }
                         if let Some(previous) = p.session.filter(|previous| *previous != session) {
                             p.retired_sessions.insert(previous);
+                            replaced = true;
                         }
                     }
                     p.session = session;
                     p.focus_ready = true;
                 }
-                if !self.scope_allows(self.focus_scope.as_ref(), self.claim) {
+                if replaced {
+                    // A sleep cycle can leave the stream alive. Retire its old
+                    // presses and drag votes just as a detach would, without
+                    // throwing away the live link's negotiated capabilities.
+                    self.peer_lost(from);
+                    self.local_click_reset_peer(from);
+                }
+                if !self.can_follow(self.focus_scope.as_ref(), self.claim) {
                     if self.holder != self.me() {
                         self.diagnostic_log(
                             line!(),
@@ -2802,7 +2931,11 @@ impl Router {
                 self.pending_focus_entry = None;
             }
             // A later proof for the same claim may admit this incarnation.
-            if !self.focus_joined && scope.is_some() && self.scope_allows(scope.as_ref(), holder) {
+            if (!self.focus_joined
+                || (self.fresh_join && !self.paused && self.holder != holder && self.input_ready(holder)))
+                && scope.is_some()
+                && self.can_follow(scope.as_ref(), holder)
+            {
                 self.focus_scope = scope;
                 self.adopt_claim(epoch, holder);
                 return;
@@ -2818,10 +2951,10 @@ impl Router {
                 && self.input_ready(from)
                 && self.scope_allows(self.focus_scope.as_ref(), from)
             {
-                // 岛：焦点机恢复了、仍持有焦点，本机期间没用过键鼠：重新作为源。
+                // 焦点机恢复了、仍持有焦点，断线期间未主动点击或按键。
                 self.diagnostic_log(line!(), "focus holder is back and still holds focus: rejoining", epoch);
                 tracing::info!(?from, epoch, "focus holder is back and still holds focus: rejoining");
-                self.become_source(epoch, from);
+                self.follow_focus(epoch, from);
             }
             return;
         }
@@ -2840,16 +2973,18 @@ impl Router {
 
     /// 采纳更新的组内焦点 `(epoch, holder)`。
     fn adopt_claim(&mut self, epoch: u64, holder: DeviceId) {
-        if self.focus_joined && self.epoch > 0 && self.claim != holder && self.layout.contains_device(self.claim) {
-            self.last_enabled_focus = Some(self.claim);
-        }
         self.diagnostic_log(line!(), "adopting focus claim", epoch);
         let me = self.me();
         self.claim = holder;
-        let admitted = self.scope_allows(self.focus_scope.as_ref(), holder);
+        let admitted = self.can_follow(self.focus_scope.as_ref(), holder);
         if admitted {
             self.focus_joined = true;
-            self.fresh_join = false;
+            // A scoped claim naming us proves a real incoming handoff even
+            // when a third member's gossip overtook its reliable entry.
+            if self.fresh_join && holder == me && !self.paused {
+                self.local_click_cancel_own();
+                self.fresh_join = false;
+            }
         } else {
             self.diagnostic_log(
                 line!(),
@@ -2866,9 +3001,15 @@ impl Router {
             // 焦点在本机；或本机暂停中、焦点机不可达（岛）：焦点留在本机，只记下组内的焦点。
             if self.holder == me {
                 self.last_pointer_source = None;
+                #[cfg(any(target_os = "macos", test))]
+                {
+                    self.control_peer = None;
+                }
                 self.epoch = epoch;
                 self.unconfirmed_since = None;
                 self.push_focus_status();
+            } else if self.fresh_join {
+                self.follow_focus(epoch, me);
             } else {
                 let at = self.exit_point.clone().or_else(|| self.pointer.clone());
                 self.become_holder(epoch, at);
@@ -2878,18 +3019,13 @@ impl Router {
             // 通告说本机是这次移交的焦点机：交出方的 FocusEnter 可能还在路上（它带着进入点、拖拽）。
             self.enter_due = (admitted && holder == me && !self.paused).then_some(epoch);
         } else {
-            self.become_source(epoch, holder);
+            self.follow_focus(epoch, holder);
         }
     }
 
     fn on_input(&mut self, from: DeviceId, origin: DeviceId, hops: u8, msg: InputMsg, now: Micros) {
         if !self.admitted_boots.contains_key(&origin) {
             return;
-        }
-        // A receiver can hold local focus while another device supplies input.
-        // Keep recent remote control busy through the full safe-idle interval.
-        if origin != self.me() {
-            self.update_remote_until = now.saturating_add(60_000_000);
         }
         self.gap_sync();
         if self.gap_remote_event(from, origin, &msg) {
@@ -2967,6 +3103,12 @@ impl Router {
                 );
                 return;
             }
+        }
+        // A keyboard-only source may take control without pointer motion.
+        // Opening records, held-state sync and reflected releases do not start it.
+        #[cfg(any(target_os = "macos", test))]
+        if self.holder == me && origin != me && !self.paused && Self::starts_control(&msg) {
+            self.control_peer = Some(origin);
         }
         match msg {
             InputMsg::VolumeKeyOrigin {
@@ -3052,6 +3194,7 @@ impl Router {
                 unit,
                 phase,
                 wheel_steps,
+                inverted,
             } => {
                 // Retain a forwarding route only while its actual holder has
                 // not changed. Focus changes clear it, so late finger/momentum
@@ -3069,6 +3212,24 @@ impl Router {
                         _ => return,
                     },
                 };
+                let direction = if target == me
+                    && self.cfg.os == Os::MacOS
+                    && source == SourceKind::Touchpad
+                    && phase != ScrollPhase::None
+                    && matches!(unit, ScrollAmount::Pixels | ScrollAmount::Reference)
+                    && let Some(peer) = self.peers.get(&origin).filter(|peer| peer.os == Os::MacOS)
+                    && let Some(route) = self.scroll_fwd.get_mut(&origin)
+                {
+                    route.mac_direction.direction(phase, || MacScrollDirection {
+                        // 0.3.7 has a session profile but no per-event inversion bit.
+                        source: inverted.unwrap_or(peer.feel.natural_scroll_touchpad),
+                        target: self
+                            .mac_scroll_probe
+                            .map_or(self.feel.natural_scroll_touchpad, |probe| probe()),
+                    })
+                } else {
+                    None
+                };
                 if self.scroll_fwd.get_mut(&origin).is_some_and(|r| r.phase(phase)) {
                     self.scroll_fwd.remove(&origin);
                 }
@@ -3081,7 +3242,7 @@ impl Router {
                 {
                     return;
                 }
-                self.inject_scroll(origin, source, dx, dy, unit, phase, wheel_steps);
+                self.inject_scroll(origin, source, dx, dy, unit, phase, wheel_steps, direction);
             }
             InputMsg::HeldSync { keys, buttons } => self.held_sync(from, origin, &keys, &buttons),
             InputMsg::KeyRepeat { code, n } => self.remote_repeat(origin, hops, code, n, msg),
@@ -3260,6 +3421,25 @@ impl Router {
         if !self.filter_multifinger(origin, contacts::MultiEvent::Gesture(gesture)) {
             return;
         }
+        // Only the final Mac receiver interprets Mac capture metadata. Keep
+        // old sources' profile approximation stable until this swipe ends.
+        let mut gesture = gesture;
+        if self.cfg.os == Os::MacOS
+            && let Gesture::DockSwipe { axis, inverted, .. } = &mut gesture
+            && *axis != oink_foundation::input::SwipeAxis::Pinch
+        {
+            if let Some(peer) = self.peers.get(&origin).filter(|p| p.os == Os::MacOS) {
+                if inverted.is_none() {
+                    let previous = match self.gesture_active.get(&origin) {
+                        Some(Gesture::DockSwipe { inverted, .. }) if continuing => *inverted,
+                        _ => None,
+                    };
+                    *inverted = previous.or(Some(peer.feel.natural_scroll_touchpad));
+                }
+            } else {
+                *inverted = None;
+            }
+        }
         if gesture.ends() {
             self.gesture_active.remove(&origin);
         } else {
@@ -3306,7 +3486,7 @@ impl Router {
         let scale = self
             .layout
             .reference_per_native_unit(&from.screen)
-            .unwrap_or(self.reference_per_native_unit());
+            .unwrap_or_else(|| self.reference_per_native_unit());
         let gain = self.layout.remote_pointer_gain(&from.screen, origin);
         let delta = (dx * gain / scale, dy * gain / scale);
         if self.system_clip_remote_motion(&from, origin, dx, dy, delta, now) {
@@ -3398,11 +3578,16 @@ impl Router {
         unit: ScrollAmount,
         phase: ScrollPhase,
         wheel_steps: Option<Point>,
+        direction: Option<MacScrollDirection>,
     ) {
         let s = &self.cfg.settings;
         let invert =
             source == SourceKind::Mouse && phase == ScrollPhase::None && self.resolved_transform(origin).reverse_wheel;
-        let sign = if invert { -1.0 } else { 1.0 };
+        let sign = if invert || direction.is_some_and(|d| d.source != d.target) {
+            -1.0
+        } else {
+            1.0
+        };
         let out_unit = s.scroll_output.unwrap_or(match self.cfg.os {
             Os::Windows => ScrollUnit::Line,
             _ => ScrollUnit::Pixel,
@@ -3420,6 +3605,7 @@ impl Router {
                 dy: steps.y * sign * s.remote_scroll_speed,
                 unit: ScrollUnit::Line,
                 phase,
+                inverted: None,
             }));
             return;
         }
@@ -3458,6 +3644,7 @@ impl Router {
                 dy: wheel.dy,
                 unit: wheel.unit,
                 phase,
+                inverted: direction.map(|d| d.target),
             }
         };
         self.out.push(Output::Inject(event));
@@ -3649,8 +3836,31 @@ impl Router {
             let rc = self.key_refs.entry(mapped).or_insert(0);
             *rc += 1;
             if *rc == 1 {
+                if let Some(observe) = self.injected_key_observer {
+                    observe(mapped, true);
+                }
                 self.out
                     .push(Output::Inject(self.native_key_event(origin, mapped, true)));
+            }
+            // Reverse arrival order: B passed its modifier to Windows before
+            // A's mapped DOWN arrived. Keep B's original identity and other
+            // destinations. From now on, the last contributor owns one
+            // injected UP. No additional DOWN is needed for B.
+            let me = self.me();
+            if self.cfg.os == Os::Windows
+                && origin != me
+                && mapped.is_modifier()
+                && let Some(local) = self
+                    .keys
+                    .get_mut(&mapped)
+                    .and_then(|targets| targets.iter_mut().find(|target| **target == Target::Local))
+                && let std::collections::hash_map::Entry::Vacant(entry) =
+                    self.held.entry(me).or_default().keys.entry(mapped)
+            {
+                *local = Target::LocalInjected;
+                entry.insert(mapped);
+                *self.key_refs.get_mut(&mapped).expect("injected key has a reference") += 1;
+                self.keyboard.adopt_injected(mapped);
             }
         } else {
             let Some(mapped) = h.keys.remove(&code) else {
@@ -3701,6 +3911,9 @@ impl Router {
             *rc -= 1;
             if *rc == 0 {
                 self.key_refs.remove(&code);
+                if let Some(observe) = self.injected_key_observer {
+                    observe(code, false);
+                }
                 self.out.push(Output::Inject(InjectEvent::Key { code, pressed: false }));
             }
         }
@@ -3739,11 +3952,17 @@ impl Router {
         if let Some(g) = self.gesture_active.remove(&origin) {
             // 源断线时手势停在半途（Dock 轻扫停在中间）：补一个取消。
             let cancel = match g {
-                Gesture::DockSwipe { axis, progress, .. } => Gesture::DockSwipe {
+                Gesture::DockSwipe {
+                    axis,
+                    progress,
+                    inverted,
+                    ..
+                } => Gesture::DockSwipe {
                     axis,
                     phase: GesturePhase::Cancelled,
                     progress,
                     velocity: 0.0,
+                    inverted,
                 },
                 Gesture::Magnify { .. } => Gesture::Magnify {
                     phase: GesturePhase::Cancelled,
@@ -3848,7 +4067,19 @@ impl Router {
             // cannot transform those paths correctly; skip this entry locally.
             return code;
         }
-        keyboard.map(code)
+        let mapped = keyboard.map(code);
+        // Older Windows sources forwarded Num Lock. Never toggle a Windows
+        // receiver (including via Mac Clear) or clear a Mac app on their
+        // behalf. Keep Mac-to-Mac Clear and explicit remaps in both directions.
+        // NONE uses the usual held-key path, including UP after a map edit.
+        if origin != self.me()
+            && code == NUM_LOCK
+            && mapped == code
+            && (self.cfg.os == Os::Windows || self.peers.get(&origin).is_some_and(|p| p.os == Os::Windows))
+        {
+            return KeyCode::NONE;
+        }
+        mapped
     }
 
     // ================= 焦点 =================
@@ -3870,7 +4101,10 @@ impl Router {
         ));
         self.focus_scope = Some(self.new_focus_scope());
         self.focus_joined = true;
-        self.fresh_join = false;
+        if self.fresh_join {
+            self.local_click_cancel_own();
+            self.last_pointer_source = Some(self.me());
+        }
         let to = dst.screen.device;
         self.diagnostic_log(line!(), "focus handoff", epoch);
         tracing::info!(epoch, ?to, display = %dst.screen.display, "focus handoff");
@@ -3917,6 +4151,10 @@ impl Router {
         }
         self.claim = to;
         self.become_source(epoch, to);
+        #[cfg(any(target_os = "macos", test))]
+        if self.last_pointer_source == Some(self.me()) {
+            self.control_peer = Some(to);
+        }
     }
 
     pub(super) fn cancel_source_scroll(&mut self) {
@@ -3943,6 +4181,7 @@ impl Router {
                         unit: ScrollAmount::Reference,
                         phase,
                         wheel_steps: None,
+                        inverted: None,
                     }),
                 ),
                 Target::Local => self.out.push(Output::Inject(InjectEvent::Scroll {
@@ -3950,6 +4189,7 @@ impl Router {
                     dy: 0.,
                     unit: ScrollUnit::Pixel,
                     phase,
+                    inverted: None,
                 })),
                 _ => {}
             }
@@ -3976,18 +4216,22 @@ impl Router {
         let was_gap = self.gap.take().is_some();
         self.gap_input.modifiers.clear();
         let me = self.me();
-        let was_holder = self.holder == me;
+        // The keyboard may already target the destination while our pointer
+        // is still visible. A real departure must park it exactly once.
+        let was_holder = self.holder == me || self.fresh_join;
+        self.fresh_join = false;
         let same_holder = self.holder == holder;
+        #[cfg(any(target_os = "macos", test))]
+        if !same_holder {
+            self.control_peer = None;
+        }
         if !same_holder && !self.keyboard_local() {
             self.cancel_caps();
-        }
-        if !same_holder && self.layout.contains_device(self.holder) {
-            self.last_enabled_focus = Some(self.holder);
         }
         if was_holder {
             self.dnd_focus_left();
         }
-        if self.holder != holder {
+        if !same_holder || was_holder {
             self.drop_scroll_remainder();
         }
         self.epoch = epoch;
@@ -3996,7 +4240,7 @@ impl Router {
         if same_holder && !was_holder && self.locked_device() == Some(holder) {
             self.keep_game_focus_epoch();
         }
-        self.resistance = None;
+        self.forget_edge_pressure();
         self.unconfirmed_since = None;
         self.rejoin = false;
         self.enter_due = None;
@@ -4020,15 +4264,16 @@ impl Router {
     }
 
     fn become_holder(&mut self, epoch: u64, at: Option<ScreenPos>) {
+        #[cfg(any(target_os = "macos", test))]
+        {
+            self.control_peer = None;
+        }
         if self.holder != self.me() && !self.keyboard_local() {
             self.cancel_caps();
         }
         let was_gap = self.gap.take().is_some();
         let me = self.me();
         let was_holder = self.holder == me;
-        if !was_holder && self.layout.contains_device(self.holder) {
-            self.last_enabled_focus = Some(self.holder);
-        }
         if !was_holder {
             self.drop_scroll_remainder();
         }
@@ -4040,7 +4285,7 @@ impl Router {
         self.unconfirmed_since = None;
         self.rejoin = false;
         self.enter_due = None;
-        self.resistance = None;
+        self.forget_edge_pressure();
         if !was_holder || was_gap {
             // 光标落点交给 backend 与模式切换一起原子地执行（先在隐藏状态下放到进入点、再切模式、再显示）：
             // 分开输出「注入 MoveTo」与「切模式」时，两者在不同的队列里执行，中间的物理移动会把光标拉回
@@ -4068,6 +4313,10 @@ impl Router {
     /// 只在本机收回焦点（岛）：epoch 与组内焦点 `claim` 不变，光标回到离开本机时的位置。
     fn island(&mut self) {
         if self.holder == self.me() {
+            return;
+        }
+        if self.fresh_join {
+            self.follow_focus(self.epoch, self.me());
             return;
         }
         let at = self.exit_point.clone().or_else(|| self.pointer.clone());
@@ -4267,6 +4516,10 @@ impl Router {
 
     /// 对端断开或心跳超时。
     fn peer_lost(&mut self, peer: DeviceId) {
+        #[cfg(any(target_os = "macos", test))]
+        if self.control_peer == Some(peer) {
+            self.control_peer = None;
+        }
         self.local_click_peer_lost(peer);
         if self.lock_escape_sources.remove(&peer) {
             self.lock_escape_changed();
@@ -4448,12 +4701,34 @@ impl Router {
             || self.handoff_blocked()
     }
 
+    #[cfg(any(target_os = "macos", test))]
+    fn starts_control(input: &InputMsg) -> bool {
+        match input {
+            InputMsg::Key { pressed, .. } | InputMsg::Button { pressed, .. } | InputMsg::CapsKey { pressed, .. } => {
+                *pressed
+            }
+            InputMsg::Motion { dx, dy, .. } => *dx != 0. || *dy != 0.,
+            InputMsg::Gesture { gesture, .. } => !gesture.ends(),
+            InputMsg::TouchpadContacts(frame) => !frame.phase.ends(),
+            InputMsg::KeyRepeat { .. } | InputMsg::Scroll { .. } | InputMsg::RelativeMotion { .. } => true,
+            _ => false,
+        }
+    }
+
     fn send(&mut self, to: DeviceId, msg: Message) {
         if self.fully_paused {
             return;
         }
         if !self.peers.get(&to).is_some_and(|p| p.connected) {
             return;
+        }
+        #[cfg(any(target_os = "macos", test))]
+        if to == self.holder
+            && self.last_pointer_source == Some(self.me())
+            && let Message::Input(input) = &msg
+            && Self::starts_control(input)
+        {
+            self.control_peer = Some(to);
         }
         let delivery = match &msg {
             Message::Input(i) if i.is_datagram() => Delivery::Datagram,
@@ -4653,12 +4928,12 @@ impl Router {
             .cfg
             .settings
             .fixed_reference_display
-            .clone()
-            .or_else(|| self.ref_display.clone())
-            .or_else(|| self.pointer.as_ref().map(|p| p.screen.display.clone()))
-            .or_else(|| self.displays.first().map(|d| d.key.clone()));
+            .as_deref()
+            .or(self.ref_display.as_deref())
+            .or_else(|| self.pointer.as_ref().map(|p| p.screen.display.as_str()))
+            .or_else(|| self.displays.first().map(|d| d.key.as_str()));
         match key {
-            Some(k) => self.display_reference_per_native_unit(&k),
+            Some(k) => self.display_reference_per_native_unit(k),
             None => self.cfg.settings.fallback_reference_per_native_unit,
         }
     }
@@ -4752,7 +5027,12 @@ mod transform_tests;
 mod brightness_tests;
 
 #[cfg(test)]
+mod crossing_resistance_tests;
+#[cfg(test)]
 mod trigger_tests;
+
+#[cfg(test)]
+mod corner_tests;
 
 impl Router {
     fn crossing_uses_zone(&self, from: &ScreenPos, delta: (f64, f64), local: bool) -> bool {

@@ -7,9 +7,10 @@
     "oink.low/1"
   ],
   "capabilities": [
-    "oink.input.scoped-shortcuts/1",
+    "oink.input.scoped-shortcuts/2",
     "oink.core/1",
     "oink.group/1",
+    "oink.config.fork-repair/1",
     "oink.input/1",
     "oink.clipboard/1",
     "oink.low/1",
@@ -60,7 +61,8 @@
     "oink.power/1",
     "oink.cloud-file-links/1",
     "oink.input.lock-remote-windows/1",
-    "oink.auto-unlock.sync/1"
+    "oink.auto-unlock.sync/1",
+    "oink.sync-lock/1"
   ],
   "diagnostic_events": [
     "protocol-violation/1",
@@ -4393,9 +4395,9 @@
     {
       "capabilities": [
         "oink.input/1",
-        "oink.input.scoped-shortcuts/1"
+        "oink.input.scoped-shortcuts/2"
       ],
-      "id": 4870,
+      "id": 5104,
       "name": "ControlScopedShortcut",
       "pause": "Suspend",
       "routes": [
@@ -5254,6 +5256,12 @@
             "key": 103,
             "name": "wheel_steps",
             "shape": "Option<Point>"
+          },
+          {
+            "absence": "optional",
+            "key": 104,
+            "name": "inverted",
+            "shape": "Option<bool>"
           }
         ],
         "name": "InputScroll"
@@ -12852,6 +12860,87 @@
         ],
         "name": "ControlSyncUnlock"
       }
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "id": 4870,
+      "name": "ControlLockFence",
+      "pause": "Suspend",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "absence": "required",
+            "key": 1,
+            "name": "epoch",
+            "shape": "u64"
+          }
+        ],
+        "name": "ControlLockFence"
+      }
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "id": 4871,
+      "name": "ControlLockAck",
+      "pause": "Suspend",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "absence": "required",
+            "key": 1,
+            "name": "epoch",
+            "shape": "u64"
+          }
+        ],
+        "name": "ControlLockAck"
+      }
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "id": 4872,
+      "name": "ControlSyncLock",
+      "pause": "Suspend",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": {
+        "fields": [
+          {
+            "absence": "required",
+            "key": 1,
+            "name": "epoch",
+            "shape": "u64"
+          }
+        ],
+        "name": "ControlSyncLock"
+      }
     }
   ],
   "open_enums": [
@@ -14895,6 +14984,12 @@
           "key": 5,
           "name": "screen_shared",
           "shape": "Option<List<LayoutProfileSharing,16>>"
+        },
+        {
+          "absence": "optional",
+          "key": 6,
+          "name": "crossing_resistance",
+          "shape": "Option<RawValue>"
         }
       ],
       "name": "LayoutProfileSnapshot"
@@ -14935,6 +15030,12 @@
           "key": 3,
           "name": "scale",
           "shape": "f64"
+        },
+        {
+          "absence": "optional",
+          "key": 4,
+          "name": "corner_block",
+          "shape": "Option<u32>"
         }
       ],
       "name": "LayoutProfilePlacement"
@@ -15148,6 +15249,12 @@
           "key": 4,
           "name": "velocity",
           "shape": "f64"
+        },
+        {
+          "absence": "optional",
+          "key": 5,
+          "name": "inverted",
+          "shape": "Option<bool>"
         }
       ],
       "name": "DockSwipe"
@@ -19659,6 +19766,12 @@
           "key": 2,
           "name": "detected",
           "shape": "bool"
+        },
+        {
+          "absence": "optional",
+          "key": 3,
+          "name": "mode",
+          "shape": "Option<GameMode>"
         }
       ],
       "name": "GameObservation"
@@ -23999,6 +24112,12 @@
           "key": 4,
           "name": "topology",
           "shape": "TopologySettings"
+        },
+        {
+          "absence": "0",
+          "key": 5,
+          "name": "crossing_resistance",
+          "shape": "u32"
         }
       ],
       "name": "LayoutValue"
@@ -24495,6 +24614,12 @@
           "key": 103,
           "name": "wheel_steps",
           "shape": "Option<Point>"
+        },
+        {
+          "absence": "optional",
+          "key": 104,
+          "name": "inverted",
+          "shape": "Option<bool>"
         }
       ],
       "name": "InputScroll"
@@ -27358,6 +27483,12 @@
           "key": 5,
           "name": "hidden",
           "shape": "bool"
+        },
+        {
+          "absence": "0",
+          "key": 6,
+          "name": "corner_block",
+          "shape": "u32"
         }
       ],
       "name": "DevicePlacement"
@@ -27792,6 +27923,39 @@
         }
       ],
       "name": "SavedCustomKeymap"
+    },
+    {
+      "fields": [
+        {
+          "absence": "required",
+          "key": 1,
+          "name": "epoch",
+          "shape": "u64"
+        }
+      ],
+      "name": "ControlLockFence"
+    },
+    {
+      "fields": [
+        {
+          "absence": "required",
+          "key": 1,
+          "name": "epoch",
+          "shape": "u64"
+        }
+      ],
+      "name": "ControlLockAck"
+    },
+    {
+      "fields": [
+        {
+          "absence": "required",
+          "key": 1,
+          "name": "epoch",
+          "shape": "u64"
+        }
+      ],
+      "name": "ControlSyncLock"
     }
   ],
   "streams": [

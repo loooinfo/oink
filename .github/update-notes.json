@@ -1,9 +1,11 @@
 {
   "severity": "normal",
   "notes": {
-    "zh-Hans": "0.3.8 正式版：新增共享快捷键，最多 5 组可命名的自定义映射，支持设备范围、Windows/macOS 执行键和独立接收开关。提供可编辑的显示桌面示例，修复已有快捷键录入和配置保存问题。构建 308004，从 loooinfo/oink Releases 手动安装升级。",
-    "en": "0.3.8 stable: shared shortcuts with up to five named mappings, device scopes, Windows/macOS execution chords and independent receiving controls. Includes an editable Show Desktop example and fixes recording existing shortcuts and configuration persistence. Build 308004; install manually from loooinfo/oink Releases.",
-    "ja": "0.3.8 正式版：最大 5 組の名前付き共有ショートカット、対象デバイス、Windows/macOS 実行キーと受信スイッチ。編集可能なデスクトップ表示の例を提供し、既存キーの記録と設定保存を修正。ビルド 308004 を loooinfo/oink Releases から手動で更新してください。",
-    "ko": "0.3.8 정식: 최대 5개 이름 있는 공유 단축키 매핑, 대상 기기, Windows/macOS 실행 키와 수신 스위치. 편집 가능한 바탕 화면 예제를 제공하고 기존 단축키 기록 및 설정 저장을 수정했습니다. 빌드 308004를 loooinfo/oink Releases에서 수동으로 설치하세요."
+    "zh-Hans": "0.3.9 自用版：合并上游 0.3.8，保留五组共享快捷键、原生录制和配置修复，新增 macOS ARM64 DMG/ZIP。共享快捷键参与设备请全部升级至 0.3.9；自用版仅从 loooinfo/oink Releases 手动更新。构建 309001。",
+    "zh-Hant": "0.3.9 自用版：合併上游 0.3.8，保留五組共用快速鍵、原生錄製及設定修正，新增 macOS ARM64 DMG/ZIP。共用快速鍵的參與裝置請全部升級至 0.3.9；自用版僅從 loooinfo/oink Releases 手動更新。組建 309001。",
+    "en": "Personal 0.3.9: merge upstream 0.3.8, preserve five shared shortcut mappings, native recording and persistence fixes, and add macOS ARM64 DMG/ZIP. Upgrade all shortcut participants to 0.3.9. Update manually from loooinfo/oink Releases. Build 309001.",
+    "ja": "自用版 0.3.9：上流 0.3.8 を統合し、5 組の共有ショートカット、ネイティブ記録と設定の修正を維持。macOS ARM64 DMG/ZIP を追加。参加デバイスをすべて 0.3.9 に更新し、loooinfo/oink Releases から手動で更新してください。ビルド 309001。",
+    "ko": "자체 버전 0.3.9: 업스트림 0.3.8을 병합하고 공유 단축키 5개, 네이티브 기록과 설정 저장 수정을 유지했습니다. macOS ARM64 DMG/ZIP을 추가했습니다. 모든 참여 기기를 0.3.9로 업그레이드하고 loooinfo/oink Releases에서 수동으로 업데이트하세요. 빌드 309001.",
+    "pt-BR": "Versão pessoal 0.3.9: integra o upstream 0.3.8, preserva cinco mapeamentos de atalhos compartilhados, gravação nativa e correções de persistência, e adiciona DMG/ZIP para macOS ARM64. Atualize todos os dispositivos participantes para 0.3.9, manualmente por loooinfo/oink Releases. Compilação 309001."
   }
 }

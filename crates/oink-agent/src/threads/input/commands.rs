@@ -66,6 +66,7 @@ fn state_key(command: &InputCommand) -> Option<StateKey> {
         | DndDeliveryReceipt { .. }
         | DndContentDemand { .. }
         | LocalUnlock { .. }
+        | SyncLockBroadcast { .. }
         | SyncUnlockBroadcast { .. }
         | SyncUnlockQuery { .. }
         | UnlockReplyReady { .. }
@@ -113,11 +114,13 @@ impl Clone for StateCommand {
             Stop => Stop,
             PeerFacts {
                 boot,
+                paused,
                 os,
                 displays,
                 transform,
             } => PeerFacts {
                 boot: *boot,
+                paused: *paused,
                 os: *os,
                 displays: displays.clone(),
                 transform: transform.clone(),

@@ -4,7 +4,7 @@ pub use oink_foundation::shortcut::NativeShortcutAction;
 use oink_foundation::{input::KeyCode, session::Boot};
 use serde::{Deserialize, Serialize};
 
-pub const CAPABILITY: &str = "oink.input.scoped-shortcuts/1";
+pub const CAPABILITY: &str = "oink.input.scoped-shortcuts/2";
 pub const ACTION_PREFIX: &str = "scoped_shortcut:";
 pub const MAX_BINDINGS: usize = 5;
 

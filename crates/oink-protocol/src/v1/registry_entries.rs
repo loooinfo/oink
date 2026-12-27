@@ -1,6 +1,6 @@
 // Explicit append-only message IDs, permitted channels and negotiated capabilities.
 message_registry! {
-    0x1306 => ControlScopedShortcut(ControlScopedShortcut), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.input.scoped-shortcuts/1"], Suspend;
+    0x13f0 => ControlScopedShortcut(ControlScopedShortcut), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.input.scoped-shortcuts/2"], Suspend;
     0x0001 => ProtocolError(ProtocolError), [Route {kind:0, transport:Transport::Reliable, extra_capabilities:&[]}, Route {kind:2, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.core/1"], Allow;
     0x0002 => Negotiated(Negotiated), [Route {kind:0, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.core/1"], Allow;
     0x0100 => ControlFeel(ControlFeel), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1"], Suspend;
@@ -189,4 +189,7 @@ message_registry! {
     0x1303 => ControlUnlockQuery(ControlUnlockQuery), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.auto-unlock/1"], Suspend;
     0x1304 => ControlUnlockReply(ControlUnlockReply), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.auto-unlock/1"], Suspend;
     0x1305 => ControlSyncUnlock(ControlSyncUnlock), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.auto-unlock/1", "oink.auto-unlock.sync/1"], Suspend;
+    0x1306 => ControlLockFence(ControlLockFence), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.sync-lock/1"], Suspend;
+    0x1307 => ControlLockAck(ControlLockAck), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.sync-lock/1"], Suspend;
+    0x1308 => ControlSyncLock(ControlSyncLock), [Route {kind:3, transport:Transport::Reliable, extra_capabilities:&[]}], ["oink.input/1", "oink.sync-lock/1"], Suspend;
 }

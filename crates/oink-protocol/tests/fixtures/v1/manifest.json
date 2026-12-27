@@ -81697,7 +81697,223 @@
     {
       "capabilities": [
         "oink.input/1",
-        "oink.input.scoped-shortcuts/1"
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          }
+        }
+      },
+      "file": "1306.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlLockFence",
+      "type_id": 4870
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          },
+          "900": {
+            "map": {
+              "1": {
+                "uint": "18446744073709551615"
+              },
+              "2": {
+                "f32_bits": "3fa00000"
+              },
+              "3": {
+                "f64_bits": "c004000000000000"
+              },
+              "4": {
+                "list": [
+                  null,
+                  {
+                    "bytes": "00ff"
+                  },
+                  {
+                    "negative_argument": "18446744073709551615"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "file": "1306-future.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlLockFence",
+      "type_id": 4870
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          }
+        }
+      },
+      "file": "1307.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlLockAck",
+      "type_id": 4871
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          },
+          "900": {
+            "map": {
+              "1": {
+                "uint": "18446744073709551615"
+              },
+              "2": {
+                "f32_bits": "3fa00000"
+              },
+              "3": {
+                "f64_bits": "c004000000000000"
+              },
+              "4": {
+                "list": [
+                  null,
+                  {
+                    "bytes": "00ff"
+                  },
+                  {
+                    "negative_argument": "18446744073709551615"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "file": "1307-future.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlLockAck",
+      "type_id": 4871
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          }
+        }
+      },
+      "file": "1308.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlSyncLock",
+      "type_id": 4872
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.sync-lock/1"
+      ],
+      "expected": {
+        "map": {
+          "1": {
+            "uint": "1"
+          },
+          "900": {
+            "map": {
+              "1": {
+                "uint": "18446744073709551615"
+              },
+              "2": {
+                "f32_bits": "3fa00000"
+              },
+              "3": {
+                "f64_bits": "c004000000000000"
+              },
+              "4": {
+                "list": [
+                  null,
+                  {
+                    "bytes": "00ff"
+                  },
+                  {
+                    "negative_argument": "18446744073709551615"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "file": "1308-future.hex",
+      "kind": "frame",
+      "routes": [
+        {
+          "extra_capabilities": [],
+          "kind": 3,
+          "transport": "Reliable"
+        }
+      ],
+      "schema": "ControlSyncLock",
+      "type_id": 4872
+    },
+    {
+      "capabilities": [
+        "oink.input/1",
+        "oink.input.scoped-shortcuts/2"
       ],
       "expected": {
         "map": {
@@ -81752,7 +81968,7 @@
           }
         }
       },
-      "file": "1306.hex",
+      "file": "13f0.hex",
       "kind": "frame",
       "routes": [
         {
@@ -81762,12 +81978,12 @@
         }
       ],
       "schema": "ControlScopedShortcut",
-      "type_id": 4870
+      "type_id": 5104
     },
     {
       "capabilities": [
         "oink.input/1",
-        "oink.input.scoped-shortcuts/1"
+        "oink.input.scoped-shortcuts/2"
       ],
       "expected": {
         "map": {
@@ -81846,7 +82062,7 @@
           }
         }
       },
-      "file": "1306-future.hex",
+      "file": "13f0-future.hex",
       "kind": "frame",
       "routes": [
         {
@@ -81856,7 +82072,7 @@
         }
       ],
       "schema": "ControlScopedShortcut",
-      "type_id": 4870
+      "type_id": 5104
     },
     {
       "expected": {
@@ -81951,5 +82167,5 @@
     "reliable_frame": 16384
   },
   "revision": "2026-10-15-ui-freeze",
-  "schema_sha256": "9790c9cdcb2fdb9da0340cda0ced017d27628b5f2a9d8e692f9341e26ad0c7a4"
+  "schema_sha256": "ff243adc4ff7fbc66082b35cfb533c5c1bced053a2f3ac719e43f3fd63b7a9a5"
 }

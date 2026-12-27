@@ -4,9 +4,16 @@ import 'oink-ui/styles.css';
 import './app.css';
 import { StartupWindow } from './window/StartupPanel';
 import { App } from './App';
+import { flushDragCommits } from './settings/dragCommit';
+import { inTauri } from './api/transport';
+import { shell } from './api/client';
 import { agent, start, waitForStartup } from './api/store';
 import { setLanguage } from './i18n';
 const sharedShortcutsPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='shared-shortcuts';
+import type { Language } from './i18n';
+declare global {
+  interface Window { __OINK_STARTUP_LANGUAGE__?: Language }
+}
 const settingsPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='settings';
 const preview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='screen-groups';
 const hotkeyPreview=import.meta.env.DEV && new URLSearchParams(location.search).get('fixture')==='profile-hotkeys';
@@ -24,8 +31,19 @@ if(sharedShortcutsPreview) {
  const view = new URLSearchParams(location.search).get('view') ?? 'main';
  const root = createRoot(document.getElementById('root')!);
  void (async () => {
-  if (view === 'main') await waitForStartup(raw => root.render(<StartupWindow raw={raw}/>));
+  if (view === 'main') await waitForStartup(status => {
+    if (window.__OINK_STARTUP_LANGUAGE__) setLanguage(window.__OINK_STARTUP_LANGUAGE__);
+    root.render(<StartupWindow status={status}/>);
+  });
   await start(view);
+  if (view === 'main' && inTauri) {
+    const { getCurrentWindow } = await import('@tauri-apps/api/window');
+    await getCurrentWindow().onCloseRequested(async event => {
+      event.preventDefault();
+      await flushDragCommits();
+      await shell.close();
+    });
+  }
   const preferences = agent.get().localPreferences;
   if (preferences) setLanguage(preferences.ui_language);
   root.render(<StrictMode><App /></StrictMode>);

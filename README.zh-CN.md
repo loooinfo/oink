@@ -32,12 +32,12 @@
 
 ## 关于本仓库 · About
 
-本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含下述共享快捷键功能，当前正式版为 **0.3.8**。
+本仓库是 [oinkvm/oink](https://github.com/oinkvm/oink) 的 **个人自用复刻**，由 [loooinfo](https://github.com/loooinfo) 维护。默认分支 `main` 包含下述共享快捷键功能，当前正式版为 **0.3.9**。
 
-This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch includes shared shortcuts, described below. The current stable fork release is **0.3.8**.
+This fork of [oinkvm/oink](https://github.com/oinkvm/oink) is maintained by [loooinfo](https://github.com/loooinfo) for **personal use**. The default `main` branch includes shared shortcuts, described below. The current stable fork release is **0.3.9**.
 
-> **对比基准 / Comparison base:** 上游提交 [`3e663a6`](https://github.com/oinkvm/oink/commit/3e663a654b328193cef072972d4f26e32846cd09)，正式版 **0.3.7**。<br>
-> Upstream commit `3e663a6`, stable version **0.3.7**.
+> **对比基准 / Comparison base:** 上游提交 [`2889957`](https://github.com/oinkvm/oink/commit/28899575d79074fdd14900156616517710142b63)，正式版 **0.3.8**。<br>
+> Upstream commit `2889957`, stable version **0.3.8**.
 
 > **差异核对 / Reviewed:** 2026-12-14。以下列出相对该上游基准的新增与修订。<br>
 > Additions and fixes relative to this upstream base are listed below.
@@ -86,17 +86,25 @@ Map one local trigger to keyboard shortcuts executed on selected computers, with
 
 ## 下载与更新 · Downloads & updates
 
-**Windows x64 正式版：** 下载 [0.3.8 安装包](https://github.com/loooinfo/oink/releases/download/v0.3.8/Oink-0.3.8-windows-x64.msi)。每台参与设备退出 Oink 后直接运行 MSI 升级，启动并重新连接。在键盘所在设备配置映射，接收端保持接收开关开启即可。
+**Windows x64 正式版：** 下载 [0.3.9 安装包](https://github.com/loooinfo/oink/releases/download/v0.3.9/Oink-0.3.9-windows-x64.msi)。每台参与设备退出 Oink 后直接运行 MSI 升级，启动并重新连接。在键盘所在设备配置映射，接收端保持接收开关开启即可。
 
-**Windows x64 stable installer:** Download the [0.3.8 installer](https://github.com/loooinfo/oink/releases/download/v0.3.8/Oink-0.3.8-windows-x64.msi), quit Oink and run it on each participating device. Restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
+**Windows x64 stable installer:** Download the [0.3.9 installer](https://github.com/loooinfo/oink/releases/download/v0.3.9/Oink-0.3.9-windows-x64.msi), quit Oink and run it on each participating device. Restart and reconnect. Configure mappings on the physical-keyboard device and enable receiving on targets.
 
-本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.7 → 0.3.8**，构建 **308004**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
+**macOS ARM64：** 下载 [0.3.9 DMG](https://github.com/loooinfo/oink/releases/download/v0.3.9/Oink-0.3.9-macos-arm64.dmg)，拖入「应用程序」。要求 Apple silicon、macOS 14.2 或更新版本；本包采用 ad-hoc 签名，未 Apple 公证。若被系统阻止，请在「系统设置 → 隐私与安全性」允许打开。文件提供器、Finder 扩展和虚拟麦克风需在实际设备验证。
 
-The fork version is **upstream stable + `0.0.1`**: currently **0.3.7 → 0.3.8**, build **308004**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
+**macOS ARM64:** Download the [0.3.9 DMG](https://github.com/loooinfo/oink/releases/download/v0.3.9/Oink-0.3.9-macos-arm64.dmg) and drag Oink into Applications. Requires Apple silicon and macOS 14.2 or later. Ad-hoc signed, not Apple-notarized; allow opening in System Settings → Privacy & Security if blocked. File Provider, Finder extensions and virtual microphone need validation on actual devices.
 
-当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行不提供 macOS 安装包。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
+共享快捷键参与设备请全部升级至自用 0.3.9；协议编号已调整以兼容上游同步锁屏，旧自用 0.3.8 与 0.3.9 的共享动作不互通。普通键鼠共享仍可与上游连接。
 
-This release provides an unsigned Windows x64 MSI, matching source and checksums. macOS functionality is retained; this release includes no macOS installer. Devices need a supporting version and a fresh connection to participate in shared actions; older devices skip them.
+Upgrade all shared-shortcut participants to personal 0.3.9. Its wire ID changed to coexist with upstream synchronized locking; personal 0.3.8 and 0.3.9 cannot exchange shared actions. Ordinary input sharing can still connect to upstream.
+
+本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.8 → 0.3.9**，构建 **309001**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
+
+The fork version is **upstream stable + `0.0.1`**: currently **0.3.8 → 0.3.9**, build **309001**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
+
+当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行提供 macOS ARM64 DMG/ZIP。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
+
+This release provides an unsigned Windows x64 MSI, matching source and checksums. macOS functionality is retained; this release includes macOS ARM64 DMG/ZIP. Devices need a supporting version and a fresh connection to participate in shared actions; older devices skip them.
 
 <details>
 <summary><b>版本说明与校验 / Release notes & checksums</b></summary>

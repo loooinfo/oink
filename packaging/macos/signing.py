@@ -52,9 +52,13 @@ def select_identity(team, fingerprint=None):
     return matches[0]
 
 
-def verify_signature(path, team):
+def verify_signature(path, team, ad_hoc=False):
     private_run('codesign', '--verify', '--strict', '--deep', path)
     details = private_run('codesign', '-dvv', path).stderr
+    if ad_hoc:
+        if 'Signature=adhoc' not in details or 'runtime' not in details:
+            raise RuntimeError('Ad-hoc signature and hardened runtime verification failed')
+        return
     if ('Authority=Developer ID Application:' not in details or f'TeamIdentifier={team}' not in details
             or 'Timestamp=' not in details or 'runtime' not in details):
         raise RuntimeError('Developer ID, hardened runtime, Team ID and secure timestamp verification failed')
