@@ -1,7 +1,7 @@
 ## 0.3.9 · 共享快捷键 / Shared shortcuts
 
-基于上游正式版 0.3.8（2889957）的个人自用发行版，构建 309001。自有版本始终为上游版本的补丁号 +1，重建只增加构建序号。
-Personal fork based on upstream stable 0.3.8 (2889957), build 309001. The fork always adds exactly one to upstream's patch version; rebuilds only increase the build sequence.
+基于上游正式版 0.3.8（2889957）的个人自用发行版，构建 309002。自有版本始终为上游版本的补丁号 +1，重建只增加构建序号。
+Personal fork based on upstream stable 0.3.8 (2889957), build 309002. The fork always adds exactly one to upstream's patch version; rebuilds only increase the build sequence.
 
 ### 简体中文
 
@@ -30,8 +30,11 @@ Mac: on Apple silicon with macOS 14.2 or later, download Oink-0.3.9-macos-arm64.
 Windows MSI 未签名；Mac 为 ad-hoc 签名，未经过 Apple 公证。如果 macOS 阻止打开，请在「系统设置 → 隐私与安全性」允许此应用，再打开。此自用签名没有 Apple Developer ID，Mac 文件提供器、Finder 扩展和虚拟麦克风等系统集成未获实际设备验证；首次使用共享快捷键也请在参与设备上验证。
 The Windows MSI is unsigned. The Mac app is ad-hoc signed and not Apple-notarized. If macOS blocks it, allow the app in System Settings → Privacy & Security and reopen it. This personal signature has no Apple Developer ID; File Provider, Finder extensions and the virtual microphone have not been validated on user devices. Verify shared shortcuts on your participating devices too.
 
-自用版关闭上游自动更新，后续从本仓库 Releases 手动下载。BUILD_INFO.json 记录两平台安装包、源码提交、上游基准、构建号和原生启动检查；SHA256SUMS 校验全部附件。
-Upstream automatic updates are disabled. Download updates manually from this fork's Releases. BUILD_INFO.json records both native packages, source commit, upstream base, build and native launch checks. SHA256SUMS covers all assets.
+Mac ARM64 包在 GitHub 托管 Intel Mac 上交叉编译，Mac 平台回归与音频插件测试在 Intel 上执行；ARM64 成品已校验架构、部署目标、签名和来源。ARM64 后端启动检查未执行，首次在 Apple silicon 设备上使用时请验证实际运行。
+The Mac ARM64 package is cross-compiled on a GitHub-hosted Intel Mac. Mac platform regressions and audio-plugin tests run on Intel; ARM64 artifacts are checked for architecture, deployment target, signatures and provenance. ARM64 backend launch smoke was not run; verify actual operation on your Apple silicon device.
+
+自用版关闭上游自动更新，后续从本仓库 Releases 手动下载。BUILD_INFO.json 记录两平台安装包、源码提交、上游基准、构建号、构建主机和实际检查；SHA256SUMS 校验全部附件。
+Upstream automatic updates are disabled. Download updates manually from this fork's Releases. BUILD_INFO.json records both packages, source commit, upstream base, build, build host and actual checks. SHA256SUMS covers all assets.
 
 使用说明 / Guide: https://github.com/loooinfo/oink/blob/main/docs/scoped-shortcuts.md
 更新记录 / Changelog: https://github.com/loooinfo/oink/blob/main/CHANGELOG.md

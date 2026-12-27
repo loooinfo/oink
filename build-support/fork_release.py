@@ -60,12 +60,26 @@ def verify_record(record, directory, version, tree, sequence=1, platform='window
             or record.get('source_tree_sha256') != tree):
         raise ValueError('Package does not match the personal release inputs')
     if mac:
+        smoke = record.get('launch_smoke', {})
+        native = (record.get('cross_compiled', False) is False
+                  and smoke.get('status') == 'passed' and smoke.get('seconds') == 10
+                  and smoke.get('signed') is True)
+        component_roles = {'backend', 'agent', 'crash_collector', 'file_provider_manager',
+                           'ui', 'file_provider_extension', 'finder_sync', 'paste_helper'}
+        components = record.get('components', [])
+        cross = (record.get('cross_compiled') is True
+                 and record.get('build_host_architecture') == 'x86_64'
+                 and record.get('audio_plugin_tests') == {'status': 'passed', 'architecture': 'x86_64'}
+                 and smoke == {'status': 'not-run', 'reason': 'cross-compiled',
+                               'host_architecture': 'x86_64', 'target_architecture': 'arm64'}
+                 and len(components) == len(component_roles)
+                 and {c.get('role') for c in components} == component_roles
+                 and all(c.get('architecture') == 'arm64'
+                         and c.get('signature_verified') is True for c in components))
         if (record.get('signing') != 'ad-hoc' or record.get('notarized') is not False
                 or record.get('update_policy') != 'manual-only'
-                or record.get('launch_smoke', {}).get('status') != 'passed'
-                or record['launch_smoke'].get('seconds') != 10
-                or record['launch_smoke'].get('signed') is not True):
-            raise ValueError('Expected an ad-hoc Mac package with a passing native launch smoke')
+                or not (native or cross)):
+            raise ValueError('Expected a verified ad-hoc Mac package with explicit native or cross-build checks')
         expected = [f'Oink-{version}-macos-arm64.dmg', f'Oink-{version}-macos-arm64.zip']
     else:
         if (record.get('signing') != 'unsigned'

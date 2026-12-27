@@ -94,13 +94,17 @@ Map one local trigger to keyboard shortcuts executed on selected computers, with
 
 **macOS ARM64:** Download the [0.3.9 DMG](https://github.com/loooinfo/oink/releases/download/v0.3.9/Oink-0.3.9-macos-arm64.dmg) and drag Oink into Applications. Requires Apple silicon and macOS 14.2 or later. Ad-hoc signed, not Apple-notarized; allow opening in System Settings → Privacy & Security if blocked. File Provider, Finder extensions and virtual microphone need validation on actual devices.
 
+Mac ARM64 包通过 GitHub 托管 Intel Mac 交叉编译；Mac 平台回归和音频插件测试已在 Intel 上执行，ARM64 实际启动尚待设备验证。详情见[自用发行说明](docs/personal-release.md)。
+
+The ARM64 Mac package is cross-compiled on a GitHub-hosted Intel Mac. Mac platform regressions and audio-plugin tests run on Intel; actual ARM64 startup still needs device validation. See the [personal release guide](docs/personal-release.md).
+
 共享快捷键参与设备请全部升级至自用 0.3.9；协议编号已调整以兼容上游同步锁屏，旧自用 0.3.8 与 0.3.9 的共享动作不互通。普通键鼠共享仍可与上游连接。
 
 Upgrade all shared-shortcut participants to personal 0.3.9. Its wire ID changed to coexist with upstream synchronized locking; personal 0.3.8 and 0.3.9 cannot exchange shared actions. Ordinary input sharing can still connect to upstream.
 
-本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.8 → 0.3.9**，构建 **309001**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
+本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.8 → 0.3.9**，构建 **309002**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
 
-The fork version is **upstream stable + `0.0.1`**: currently **0.3.8 → 0.3.9**, build **309001**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
+The fork version is **upstream stable + `0.0.1`**: currently **0.3.8 → 0.3.9**, build **309002**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
 
 当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行提供 macOS ARM64 DMG/ZIP。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
 

@@ -11,7 +11,7 @@ on:
       sequence:
         description: Build sequence within this version (does not change the patch version)
         required: true
-        default: '1'
+        default: '2'
         type: string
 permissions:
   contents: read
@@ -38,7 +38,7 @@ jobs:
             platform: windows
             artifact: windows-x64
             jobs: '4'
-          - os: macos-15
+          - os: macos-15-intel
             platform: macos
             artifact: macos-arm64
             jobs: '2'
@@ -79,9 +79,12 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '1' }}
+          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '2' }}
         run: |
-          if [[ "$RUNNER_OS" == macOS ]]; then test "$(uname -m)" = arm64; fi
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test "$(uname -m)" = x86_64
+            rustup target add aarch64-apple-darwin
+          fi
           npm install --global npm@11.11.0
           python -c "import json, os; v=json.load(open('packaging/identity.json'))['version']; assert os.environ['RELEASE_TAG']=='v'+v; n=int(os.environ['RELEASE_SEQUENCE_INPUT']); assert 1<=n<=999; print('RELEASE_SEQUENCE='+str(n))" >> "$GITHUB_ENV"
           PYTHONPATH=build-support python -c "import os; from fork_release import release_inputs; release_inputs(os.environ['RELEASE_TAG'], int(os.environ['RELEASE_SEQUENCE_INPUT']))"
@@ -110,7 +113,7 @@ jobs:
         run: |
           cargo clean --profile dev
           args=()
-          if [[ "$RUNNER_OS" == macOS ]]; then args+=(--arch arm64 --macos-ad-hoc); fi
+          if [[ "$RUNNER_OS" == macOS ]]; then args+=(--arch arm64 --macos-ad-hoc --macos-cross-compile); fi
           python build-support/package.py --public-version --platform "${{ matrix.platform }}" --sequence "$RELEASE_SEQUENCE" --output-root "$RUNNER_TEMP/packages" --tool-cache "$RUNNER_TEMP/package-tools" "${args[@]}"
       - name: Stage verified native assets
         shell: bash
@@ -148,7 +151,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GH_REPO: loooinfo/oink
         run: |
-          python3 build-support/fork_release.py assemble --downloads "$RUNNER_TEMP/personal-downloads" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "${{ inputs.sequence || '1' }}"
+          python3 build-support/fork_release.py assemble --downloads "$RUNNER_TEMP/personal-downloads" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "${{ inputs.sequence || '2' }}"
           cd "$RUNNER_TEMP/personal-release"
           sha256sum --check SHA256SUMS
           title=$(python3 -c "import json; v=json.load(open('BUILD_INFO.json')); print(v['version']+' · 共享快捷键 / Shared shortcuts')")

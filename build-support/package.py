@@ -34,6 +34,7 @@ def main():
     p.add_argument('--tool-cache', type=Path, default=Path.home() / '.cache/oink-build')
     p.add_argument('--signing-fingerprint', default=os.environ.get('MACOS_SIGNING_FINGERPRINT'), help='Optional SHA1 of an existing Developer ID certificate')
     p.add_argument('--macos-ad-hoc', action='store_true', help='Personal fork only: ad-hoc sign without an Apple certificate')
+    p.add_argument('--macos-cross-compile', action='store_true', help='Personal fork only: build ARM64 on Intel macOS; record unavailable ARM64 runtime tests')
     p.add_argument('--notary-profile', default=os.environ.get('NOTARY_PROFILE'))
     p.add_argument('--notary-keychain', type=Path)
     p.add_argument('--notary-timeout', type=int, default=300)
@@ -44,6 +45,9 @@ def main():
         p.error('ad-hoc signing requires macOS without Developer ID or notarization inputs')
     if a.macos_ad_hoc and IDENTITY['repository_org'] != 'loooinfo':
         p.error('ad-hoc packages are restricted to the personal fork')
+    if a.macos_cross_compile and (not a.macos_ad_hoc or a.arch != 'arm64'
+                                 or platform.system() != 'Darwin' or platform.machine() != 'x86_64'):
+        p.error('cross compilation requires an ad-hoc ARM64 personal package on Intel macOS')
     if a.windows_update_test_fail_health and not a.windows_update_test_feed:
         p.error('test health failure requires a test feed')
     from update_qualification import origin as test_origin
@@ -110,6 +114,8 @@ def main():
         command += ['--arch', a.arch, '--tool-cache', str(a.tool_cache), '--notary-timeout', str(a.notary_timeout)]
         if a.macos_ad_hoc:
             command += ['--ad-hoc']
+        if a.macos_cross_compile:
+            command += ['--cross-compile']
         for flag, value in [('--signing-fingerprint', a.signing_fingerprint),
                             ('--notary-profile', a.notary_profile), ('--notary-keychain', a.notary_keychain)]:
             if value:

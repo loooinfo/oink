@@ -57,6 +57,39 @@ class PersonalReleaseTests(unittest.TestCase):
                 verify_record({**record, 'build': encode_build('0.3.8', 1)},
                               directory, '0.3.8', 'a' * 64, 2)
 
+    def test_intel_cross_build_requires_native_plugin_tests_and_signed_arm64_components(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            artifacts = []
+            for extension in ['dmg', 'zip']:
+                path = directory / f'Oink-0.3.9-macos-arm64.{extension}'
+                path.write_bytes(extension.encode())
+                artifacts.append({'name': path.name, 'size': path.stat().st_size,
+                                  'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
+            roles = ['backend', 'agent', 'crash_collector', 'file_provider_manager',
+                     'ui', 'file_provider_extension', 'finder_sync', 'paste_helper']
+            record = {'schema': 1, 'version': '0.3.9', 'build': encode_build('0.3.9', 2),
+                      'architecture': 'arm64', 'source_tree_sha256': 'a' * 64,
+                      'signing': 'ad-hoc', 'notarized': False, 'update_policy': 'manual-only',
+                      'cross_compiled': True, 'build_host_architecture': 'x86_64',
+                      'audio_plugin_tests': {'status': 'passed', 'architecture': 'x86_64'},
+                      'components': [{'role': role, 'architecture': 'arm64',
+                                      'signature_verified': True} for role in roles],
+                      'launch_smoke': {'status': 'not-run', 'reason': 'cross-compiled',
+                                       'host_architecture': 'x86_64', 'target_architecture': 'arm64'},
+                      'artifacts': artifacts}
+            self.assertEqual(len(verify_record(record, directory, '0.3.9', 'a' * 64, 2,
+                                              platform='macos-arm64')), 2)
+            for change in [{'cross_compiled': False}, {'build_host_architecture': 'arm64'},
+                           {'audio_plugin_tests': {'status': 'not-run', 'architecture': 'x86_64'}},
+                           {'launch_smoke': {'status': 'passed', 'seconds': 10, 'signed': True}},
+                           {'components': record['components'][:-1]},
+                           {'components': [{**c, 'architecture': 'x86_64'} for c in record['components']]},
+                           {'components': [{**c, 'signature_verified': False} for c in record['components']]}]:
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    verify_record({**record, **change}, directory, '0.3.9', 'a' * 64, 2,
+                                  platform='macos-arm64')
+
     def test_package_tampering_wrong_version_and_unexpected_artifacts_are_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

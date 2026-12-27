@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import sys
 import plistlib
 import re
@@ -79,6 +80,7 @@ def main():
     p.add_argument('--source-tree-sha256', required=True)
     p.add_argument('--signing-fingerprint', default=os.environ.get('MACOS_SIGNING_FINGERPRINT'))
     p.add_argument('--ad-hoc', action='store_true', help='Personal fork only: sign without an Apple certificate')
+    p.add_argument('--cross-compile', action='store_true', help='Personal fork only: build ARM64 on Intel macOS with explicit runtime-test limitations')
     p.add_argument('--team', choices=[I['macos']['team_id']], default=I['macos']['team_id'])
     p.add_argument('--notary-profile', default=os.environ.get('NOTARY_PROFILE'))
     p.add_argument('--notary-timeout', type=int, default=300)
@@ -102,6 +104,10 @@ def main():
                      or a.signing_fingerprint or a.notary_profile):
         p.error('ad-hoc signing is only available for the manual-update personal fork')
     a.identity = '-' if a.ad_hoc else select_identity(a.team, a.signing_fingerprint)
+    if a.cross_compile and (not a.ad_hoc or a.arch != 'arm64' or platform.machine() != 'x86_64'):
+        p.error('cross compilation requires an ad-hoc ARM64 personal package on Intel macOS')
+    if platform.machine() != native_arch and not a.cross_compile:
+        p.error('a different host architecture requires explicit personal cross compilation')
     provenance = verify(a.binaries, a.source_tree_sha256, a.version, ('aarch64-apple-darwin' if a.arch == 'arm64' else 'x86_64-apple-darwin'), a.build, a.source_commit)
     if a.update_public_key:
         try:
@@ -198,7 +204,14 @@ def main():
         # Offline HAL tests load the bundle directly, without registering it
         # with CoreAudio or starting I/O. Installation is a separate user action.
         plugin_build = tmp / 'audio-plugin'
-        run('bash', ROOT / 'apps/audio-plugin/build.sh', plugin_build, a.source_tree_sha256, native_arch)
+        if a.cross_compile:
+            # Run the driver's real ABI/loopback tests on a native Intel build
+            # of the same source, then cross-build the shipping ARM64 driver.
+            run('bash', ROOT / 'apps/audio-plugin/build.sh', tmp / 'native-audio-plugin',
+                a.source_tree_sha256, platform.machine())
+        plugin_args = ['--build-only'] if a.cross_compile else []
+        run('bash', ROOT / 'apps/audio-plugin/build.sh', plugin_build, a.source_tree_sha256,
+            native_arch, *plugin_args)
         plugin_payload = resources / 'AudioPlugin'
         plugin_payload.mkdir()
         plugin = plugin_payload / 'OinkMicrophone.driver'
@@ -287,6 +300,9 @@ def main():
                       architecture=a.arch, minimum_os=I['macos_minimum'], protocol_baseline=1,
                       signing='ad-hoc' if a.ad_hoc else 'developer-id', notarization='see detached release record',
                       update_policy='feed-v2' if trust['mac']['enabled'] else 'manual-only')
+        record['build_host_architecture'] = platform.machine()
+        record['cross_compiled'] = a.cross_compile
+        record['audio_plugin_tests'] = {'status': 'passed', 'architecture': platform.machine()}
         # The v1 appcast ZIP below is signed with the same key for <=0.3.5 clients.
         record['sparkle'] = dict(included=False, public_key_configured=bool(a.update_public_key))
         (resources / I['metadata_file']).write_text(json.dumps(record, indent=2) + '\n')
@@ -322,13 +338,19 @@ def main():
             # even though smoke disables File Provider work. Remove only this
             # disposable bundle's registrations before another installation can
             # choose it as its provider host; do this on smoke failures too.
-            with temporary_registrations(app, [
-                    (I['macos']['file_provider_bundle'], I['macos']['file_provider_id']),
-                    ('OinkFinderSync.appex', I['bundle_id'] + '.findersync')]):
-                launch_smoke(backend, seconds=10)
-            record['launch_smoke'] = {'status': 'passed', 'seconds': 10, 'signed': True,
-                                      'backend': backend.relative_to(app).as_posix(),
-                                      'backend_sha256': digest(backend)}
+            if a.cross_compile:
+                record['launch_smoke'] = {'status': 'not-run', 'reason': 'cross-compiled',
+                                          'host_architecture': platform.machine(),
+                                          'target_architecture': native_arch}
+                print('ARM64 backend launch smoke not run: Intel cross-build host.', flush=True)
+            else:
+                with temporary_registrations(app, [
+                        (I['macos']['file_provider_bundle'], I['macos']['file_provider_id']),
+                        ('OinkFinderSync.appex', I['bundle_id'] + '.findersync')]):
+                    launch_smoke(backend, seconds=10)
+                record['launch_smoke'] = {'status': 'passed', 'seconds': 10, 'signed': True,
+                                          'backend': backend.relative_to(app).as_posix(),
+                                          'backend_sha256': digest(backend)}
             app_notary = {'status': 'not-submitted'}
             if a.notary_profile:
                 submission = tmp / 'submission.zip'
