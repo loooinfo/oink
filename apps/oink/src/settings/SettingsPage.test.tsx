@@ -475,25 +475,35 @@ it('only polls a visible auto unlock row and stops when filtered out', async () 
 it('disables Windows auto-unlock enablement with a Hello-only tooltip and polls every second', async () => {
   setLanguage('zh-Hans');
   let helloOnly = true;
-  vi.spyOn(backend, 'autoUnlockStatus').mockImplementation(async () => ({ enabled: false, failure: null, windows_hello_only: helloOnly }));
-  const interval = vi.spyOn(window, 'setInterval');
-  const clear = vi.spyOn(window, 'clearInterval');
-  const { container, unmount } = render(view('win'));
-  const row = container.querySelector<HTMLElement>('[data-item="autoUnlock"]')!;
-  await within(row).findByRole('button', { name: '启用' });
-  await waitFor(() => expect((within(row).getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(true));
-  const enable = within(row).getByRole('button', { name: '启用' });
-  expect(interval).toHaveBeenCalledWith(expect.any(Function), 1000);
-  fireEvent.pointerEnter(enable.parentElement!);
-  expect((await within(document.body).findByRole('tooltip')).textContent).toContain('请先在系统设置中关闭“仅允许 Windows Hello 登录”');
+  const read = vi.spyOn(backend, 'autoUnlockStatus').mockImplementation(async () => ({ enabled: false, failure: null, windows_hello_only: helloOnly }));
+  // Control both the tooltip delay and polling instead of racing real timers on hosted runners.
+  vi.useFakeTimers();
+  try {
+    let rendered!: ReturnType<typeof render>;
+    await act(async () => { rendered = render(view('win')); });
+    const { container, unmount } = rendered;
+    const row = container.querySelector<HTMLElement>('[data-item="autoUnlock"]')!;
+    const enable = within(row).getByRole('button', { name: '启用' }) as HTMLButtonElement;
+    expect(enable.disabled).toBe(true);
+    expect(read).toHaveBeenCalledOnce();
+    fireEvent.pointerEnter(enable.parentElement!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+    expect(within(document.body).getByRole('tooltip').textContent).toContain('请先在系统设置中关闭“仅允许 Windows Hello 登录”');
+    expect(read).toHaveBeenCalledOnce();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(read).toHaveBeenCalledTimes(2);
 
-  helloOnly = false;
-  const refresh = interval.mock.calls.at(-1)?.[0] as (() => void) | undefined;
-  expect(refresh).toBeDefined();
-  refresh!();
-  await waitFor(() => expect((within(row).getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(false));
-  unmount();
-  expect(clear).toHaveBeenCalled();
+    helloOnly = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(read).toHaveBeenCalledTimes(3);
+    expect((within(row).getByRole('button', { name: '启用' }) as HTMLButtonElement).disabled).toBe(false);
+    unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(read).toHaveBeenCalledTimes(3);
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+  }
 });
 
 it('shows the Hello-only warning while enabled and restores the saved failure after it is turned off', async () => {
