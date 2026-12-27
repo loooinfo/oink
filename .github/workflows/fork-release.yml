@@ -11,7 +11,7 @@ on:
       sequence:
         description: Build sequence within this version (does not change the patch version)
         required: true
-        default: '2'
+        default: '3'
         type: string
 permissions:
   contents: read
@@ -79,7 +79,7 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '2' }}
+          RELEASE_SEQUENCE_INPUT: ${{ inputs.sequence || '3' }}
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
             test "$(uname -m)" = x86_64
@@ -151,7 +151,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GH_REPO: loooinfo/oink
         run: |
-          python3 build-support/fork_release.py assemble --downloads "$RUNNER_TEMP/personal-downloads" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "${{ inputs.sequence || '2' }}"
+          python3 build-support/fork_release.py assemble --downloads "$RUNNER_TEMP/personal-downloads" --output "$RUNNER_TEMP/personal-release" --tag "$RELEASE_TAG" --sequence "${{ inputs.sequence || '3' }}"
           cd "$RUNNER_TEMP/personal-release"
           sha256sum --check SHA256SUMS
           title=$(python3 -c "import json; v=json.load(open('BUILD_INFO.json')); print(v['version']+' · 共享快捷键 / Shared shortcuts')")

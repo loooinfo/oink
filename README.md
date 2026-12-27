@@ -102,9 +102,9 @@ The ARM64 Mac package is cross-compiled on a GitHub-hosted Intel Mac. Mac platfo
 
 Upgrade all shared-shortcut participants to personal 0.3.9. Its wire ID changed to coexist with upstream synchronized locking; personal 0.3.8 and 0.3.9 cannot exchange shared actions. Ordinary input sharing can still connect to upstream.
 
-本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.8 → 0.3.9**，构建 **309002**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
+本分支版本为 **上游正式版 + `0.0.1`**，当前为 **0.3.8 → 0.3.9**，构建 **309003**。自用版关闭上游自动更新，后续请从[本仓库 Releases](https://github.com/loooinfo/oink/releases) 手动下载升级。
 
-The fork version is **upstream stable + `0.0.1`**: currently **0.3.8 → 0.3.9**, build **309002**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
+The fork version is **upstream stable + `0.0.1`**: currently **0.3.8 → 0.3.9**, build **309003**. Upstream automatic updates are disabled in this fork; download future updates manually from [this fork's Releases](https://github.com/loooinfo/oink/releases).
 
 当前提供未签名 Windows x64 MSI、对应源码和校验文件。macOS 功能保留，本次发行提供 macOS ARM64 DMG/ZIP。参与共享快捷动作的设备需使用支持该功能的版本并重新连接；旧设备跳过这些动作。
 

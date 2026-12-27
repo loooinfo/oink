@@ -1,7 +1,7 @@
 ## 0.3.9 · 共享快捷键 / Shared shortcuts
 
-基于上游正式版 0.3.8（2889957）的个人自用发行版，构建 309002。自有版本始终为上游版本的补丁号 +1，重建只增加构建序号。
-Personal fork based on upstream stable 0.3.8 (2889957), build 309002. The fork always adds exactly one to upstream's patch version; rebuilds only increase the build sequence.
+基于上游正式版 0.3.8（2889957）的个人自用发行版，构建 309003。自有版本始终为上游版本的补丁号 +1，重建只增加构建序号。
+Personal fork based on upstream stable 0.3.8 (2889957), build 309003. The fork always adds exactly one to upstream's patch version; rebuilds only increase the build sequence.
 
 ### 简体中文
 

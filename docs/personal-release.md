@@ -1,6 +1,6 @@
 # 自用发行
 
-本次发行版本 **0.3.9 / 构建 309002**，基于上游 **0.3.8 / 2889957**。下载入口为 [本仓库 Releases](https://github.com/loooinfo/oink/releases/latest)。
+本次发行版本 **0.3.9 / 构建 309003**，基于上游 **0.3.8 / 2889957**。下载入口为 [本仓库 Releases](https://github.com/loooinfo/oink/releases/latest)。
 
 版本始终等于上游版本的补丁号加一；`packaging/fork-upstream.json` 固定上游版本、标签与完整提交。发行检查验证该提交已合并，并核对版本。重建只增加构建序号，不再增加补丁号。
 

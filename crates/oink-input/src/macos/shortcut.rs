@@ -20,6 +20,7 @@ pub(super) fn execute(action: &NativeShortcutAction) -> Result<(), InputError> {
                     phase,
                     progress,
                     velocity: 0.0,
+                    inverted: None,
                 }) {
                     return Err(InputError::Platform("Show Desktop gesture submission failed".into()));
                 }
