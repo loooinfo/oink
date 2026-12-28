@@ -5057,7 +5057,6 @@ mod tests {
         let backend = MacDnd::new();
         let old = DragOperation::new();
         let current = DragOperation::new();
-        let budget = super::super::thumbnail::Budget::new(Instant::now());
         let inventory = native_content_spec(
             "public.png",
             oink_foundation::content::StandardFormat::Png,
@@ -5067,6 +5066,7 @@ mod tests {
         .unwrap()
         .inventory;
         let source = crate::content::Deferred::new(inventory, Arc::new(super::super::content::MacTranslator)).unwrap();
+        let budget = super::super::thumbnail::Budget::for_functional_test();
         {
             let mut st = backend.shared.lock();
             st.source_data = Some((old, source));

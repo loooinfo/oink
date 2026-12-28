@@ -53,6 +53,16 @@ impl Budget {
             cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
+    #[cfg(all(test, debug_assertions))]
+    pub(super) fn for_functional_test() -> Self {
+        // Functional image/cancellation tests must tolerate hosted VM scheduling
+        // and ImageIO initialization. The exact 200 ms deadline is tested below;
+        // native performance qualification continues to use the product budget.
+        Self {
+            deadline: Instant::now() + Duration::from_secs(30),
+            cancelled: Arc::new(AtomicBool::new(false)),
+        }
+    }
     pub(super) fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }
@@ -234,12 +244,14 @@ mod tests {
     }
     #[test]
     fn imageio_encodes_small_png_and_rejects_invalid_data() {
-        let budget = Budget::new(Instant::now());
-        let image = render_bytes(&crate::dnd::preview::asymmetric_png(), &budget).unwrap();
+        let budget = Budget::for_functional_test();
+        let image = render_bytes(&crate::dnd::preview::asymmetric_png(), &budget)
+            .unwrap_or_else(|| panic!("PNG generation failed; budget current: {}", budget.current()));
         assert!(image.valid());
         assert_eq!((image.width, image.height), (3., 2.));
         assert!(image.png.len() <= MAX_BYTES);
         assert!(render_bytes(b"not an image", &budget).is_none());
+        assert!(budget.current(), "functional image checks exhausted their budget");
         budget.cancel();
         assert!(render_bytes(&crate::dnd::preview::asymmetric_png(), &budget).is_none());
     }
@@ -271,33 +283,24 @@ mod native_tests {
         objc2::rc::autoreleasepool(|_| {
             let single = board(vec![image_item()]);
             let name = single.name().to_string();
-            assert!(generate(&name, single.changeCount(), &Budget::new(Instant::now())).is_some());
-            assert!(generate(&name, single.changeCount() + 1, &Budget::new(Instant::now())).is_none());
+            let budget = Budget::for_functional_test();
+            assert!(
+                generate(&name, single.changeCount(), &budget).is_some(),
+                "thumbnail generation failed; budget current: {}",
+                budget.current()
+            );
+            assert!(generate(&name, single.changeCount() + 1, &budget).is_none());
             let expired = Budget::new(Instant::now() - Duration::from_millis(200));
             assert!(generate(&name, single.changeCount(), &expired).is_none());
             let multi = board(vec![image_item(), image_item()]);
-            assert!(
-                generate(
-                    &multi.name().to_string(),
-                    multi.changeCount(),
-                    &Budget::new(Instant::now())
-                )
-                .is_none()
-            );
+            assert!(generate(&multi.name().to_string(), multi.changeCount(), &budget).is_none());
             let text = NSPasteboardItem::new();
             text.setString_forType(
                 &NSString::from_str("other item"),
                 &NSString::from_str("public.utf8-plain-text"),
             );
             let mixed = board(vec![image_item(), text]);
-            assert!(
-                generate(
-                    &mixed.name().to_string(),
-                    mixed.changeCount(),
-                    &Budget::new(Instant::now())
-                )
-                .is_none()
-            );
+            assert!(generate(&mixed.name().to_string(), mixed.changeCount(), &budget).is_none());
             // An image-typed promise without explicit image bytes is metadata,
             // never a thumbnail input. No receiver or promise callback is installed.
             let promise = NSPasteboardItem::new();
@@ -306,14 +309,8 @@ mod native_tests {
                 &NSString::from_str("com.apple.pasteboard.promised-file-content-type"),
             );
             let promises = board(vec![promise]);
-            assert!(
-                generate(
-                    &promises.name().to_string(),
-                    promises.changeCount(),
-                    &Budget::new(Instant::now())
-                )
-                .is_none()
-            );
+            assert!(generate(&promises.name().to_string(), promises.changeCount(), &budget).is_none());
+            assert!(budget.current(), "functional pasteboard checks exhausted their budget");
             for board in [single, multi, mixed, promises] {
                 board.clearContents();
             }
