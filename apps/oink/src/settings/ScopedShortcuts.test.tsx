@@ -24,11 +24,29 @@ function show(rules = structuredClone(DEFAULT_SCOPED_SHORTCUTS), onSave = vi.fn(
 }
 async function record(label: string, event: Record<string, unknown>) {
     const button = screen.getByRole('button', { name: `${label}的快捷键` });
-    fireEvent.click(button);
-    await act(async () => {});
-    const start=backend.call.mock.calls.filter(([name,args])=>name==='record_scoped_shortcut' && args.active).at(-1)!;
+    expect(button.getAttribute('aria-disabled')).not.toBe('true');
+    const admissions = () => backend.call.mock.calls.filter(([name,args])=>name==='record_scoped_shortcut' && args.active);
+    const count = admissions().length;
+    await act(async () => { fireEvent.click(button); });
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(admissions()).toHaveLength(count + 1);
+    const start = admissions().at(-1)!;
+    expect(backend.handler).toEqual(expect.any(Function));
     const keys=[...(event.ctrlKey ? ['Ctrl'] : []),...(event.altKey ? ['Alt'] : []),...(event.shiftKey ? ['Shift'] : []),...(event.metaKey ? ['Meta'] : []),String(event.code).replace(/^Key|^Digit/,'')];
-    await act(async () => backend.handler?.({type:'keyboard_shortcut_recorded',data:{token:start[1].token,keys}}));
+    await act(async () => { backend.handler!({type:'keyboard_shortcut_recorded',data:{token:start[1].token,keys}}); });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+}
+
+async function saveMappings() {
+    const button = screen.getByRole('button', {name:'保存映射'}) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    await act(async () => { fireEvent.click(button); });
+    // Admission to onSave does not mean React has committed the saved state.
+    await waitFor(() => {
+        expect(screen.getByRole('status').textContent).toBe('已保存');
+        expect(screen.getByRole('button', {name:'保存映射'}).closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('false');
+        expect(button.disabled).toBe(true);
+    });
 }
 
 it('saves a selected-device rule with an editable trigger and local exclusion', async () => {
@@ -40,8 +58,8 @@ it('saves a selected-device rule with an editable trigger and local exclusion', 
     fireEvent.click(screen.getByRole('switch', {name:'显示桌面 包含本机'}));
     fireEvent.click(screen.getByRole('switch', {name:'启用「显示桌面」快捷键'}));
     await record('显示桌面 触发快捷键', {key:'J',code:'KeyJ',ctrlKey:true,altKey:true});
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await saveMappings();
+    expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][0][0]).toMatchObject({scope:'selected',include_self:false,devices:[target],enabled:true,keys:['Ctrl','Alt','J']});
     expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:true}));
     expect(backend.call).toHaveBeenCalledWith('record_scoped_shortcut', expect.objectContaining({active:false}));
@@ -55,16 +73,16 @@ it('records separate Windows and macOS execution chords, clears one platform and
     await record('切换窗口 Windows 执行快捷键', {key:'Tab',code:'Tab',altKey:true});
     await record('切换窗口 macOS 执行快捷键', {key:'F11',code:'F11'});
     await record('切换窗口 触发快捷键', {key:'W',code:'KeyW',ctrlKey:true,altKey:true});
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await saveMappings();
+    expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][0][1].action).toEqual({kind:'custom',windows:['Alt','Tab'],macos:['F11']});
     await record('切换窗口 macOS 执行快捷键', {key:'Backspace',code:'Backspace'});
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    await saveMappings();
+    expect(save).toHaveBeenCalledTimes(2);
     expect(save.mock.calls[1][0][1].action.macos).toEqual([]);
     fireEvent.click(within(screen.getByRole('group', {name:'切换窗口'})).getByRole('button', {name:'删除「切换窗口」映射'}));
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
+    await saveMappings();
+    expect(save).toHaveBeenCalledTimes(3);
     expect(save.mock.calls[2][0]).toHaveLength(1);
 });
 
@@ -121,12 +139,12 @@ it('allows renaming and deleting the desktop example with no fixed presets', asy
     const save = show();
     expect(screen.queryByRole('group', {name:'锁定屏幕'})).toBeNull();
     fireEvent.change(screen.getByRole('textbox', {name:'组名'}), {target:{value:'桌面切换'}});
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    await saveMappings();
+    expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][0][0]).toMatchObject({name:'桌面切换',action:{kind:'custom',windows:['Meta','D'],macos:['F11']}});
     fireEvent.click(screen.getByRole('button', {name:'删除「桌面切换」映射'}));
-    fireEvent.click(screen.getByRole('button', {name:'保存映射'}));
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    await saveMappings();
+    expect(save).toHaveBeenCalledTimes(2);
     expect(save.mock.calls[1][0]).toEqual([]);
 });
 
